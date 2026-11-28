@@ -1,43 +1,31 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import axios from 'axios';
+import api from '../../services/api';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
+// api tự gắn token và trả thẳng JSON { data: ... }, lỗi ném Error có message từ server
 export const fetchContracts = createAsyncThunk('contracts/fetchAll', async (_, thunkAPI) => {
   try {
-    const token = localStorage.getItem('token');
-    const res = await axios.get(`${API_URL}/contracts`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return res.data.data;
+    const res = await api('/contracts');
+    return res.data;
   } catch (err) {
-    return thunkAPI.rejectWithValue(err.response?.data?.message || 'Lỗi tải hợp đồng');
+    return thunkAPI.rejectWithValue(err.message || 'Lỗi tải hợp đồng');
   }
 });
 
 export const createContract = createAsyncThunk('contracts/create', async (payload, thunkAPI) => {
   try {
-    const token = localStorage.getItem('token');
-    const res = await axios.post(`${API_URL}/contracts`, payload, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return res.data.data;
+    const res = await api('/contracts', { method: 'POST', body: payload });
+    return res.data;
   } catch (err) {
-    return thunkAPI.rejectWithValue(err.response?.data?.message || 'Lỗi tạo hợp đồng');
+    return thunkAPI.rejectWithValue(err.message || 'Lỗi tạo hợp đồng');
   }
 });
 
 export const endContract = createAsyncThunk('contracts/end', async (id, thunkAPI) => {
   try {
-    const token = localStorage.getItem('token');
-    const res = await axios.patch(
-      `${API_URL}/contracts/${id}/end`,
-      {},
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    return res.data.data;
+    const res = await api(`/contracts/${id}/end`, { method: 'PATCH' });
+    return res.data;
   } catch (err) {
-    return thunkAPI.rejectWithValue(err.response?.data?.message || 'Lỗi kết thúc hợp đồng');
+    return thunkAPI.rejectWithValue(err.message || 'Lỗi kết thúc hợp đồng');
   }
 });
 
