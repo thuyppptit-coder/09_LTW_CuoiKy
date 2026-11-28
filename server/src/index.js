@@ -7,6 +7,11 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 import repairRoutes from "./routes/repairRoutes.js";
 import tenantRoutes from "./routes/tenantRoutes.js";
 import tenantInvoiceRoutes from "./routes/tenantInvoiceRoutes.js";
+import buildingRoutes from "./routes/buildingRoutes.js";
+import roomRoutes from "./routes/roomRoutes.js";
+import contractRoutes from "./routes/contractRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
+import userRoutes from "./routes/user.routes.js";
 
 dotenv.config();
 
@@ -24,6 +29,11 @@ app.use("/api/repairs", repairRoutes);
 app.use("/api/tenant", tenantRoutes);
 app.use("/api/invoices", tenantInvoiceRoutes);
 
+app.use("/api/buildings", buildingRoutes);
+app.use("/api/rooms", roomRoutes);
+app.use("/api/contracts", contractRoutes);
+app.use("/api/contacts", contactRoutes);
+app.use("/api/users", userRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

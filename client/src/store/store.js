@@ -1,8 +1,11 @@
 import { configureStore } from "@reduxjs/toolkit";
+import roomReducer from "../features/rooms/roomSlice";
+import contractReducer from "../features/contracts/contractSlice";
 
-// B thêm reducer (rooms, contracts...) vào đây
 export const store = configureStore({
     reducer: {
-        app: (state = {}) => state, // giữ chỗ vì Redux không cho reducer rỗng
+        app: (state = {}) => state,
+        rooms: roomReducer,        
+    contracts: contractReducer,
     },
 });
