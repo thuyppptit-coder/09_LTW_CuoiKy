@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import axios from 'axios';
+import api from '../services/api';
 import { fetchRooms } from '../features/rooms/roomSlice';
 import { useDebounce } from '../hooks/useDebounce';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function GuestRoomsPage() {
   const dispatch = useDispatch();
@@ -31,7 +29,6 @@ export default function GuestRoomsPage() {
   useEffect(() => {
     dispatch(
       fetchRooms({
-        status: 'Trống',
         minPrice: debouncedFilters.minPrice,
         maxPrice: debouncedFilters.maxPrice,
         minArea: debouncedFilters.minArea,
@@ -50,10 +47,10 @@ export default function GuestRoomsPage() {
   const handleSendContact = async (e) => {
     e.preventDefault();
     setStatusMsg('');
-    try {
-      await axios.post(`${API_URL}/contacts`, {
-        ...contact,
-        roomId: contact.roomId || null,
+  try {
+      await api('/contacts', {
+        method: 'POST',
+        body: { ...contact, roomId: contact.roomId || null },
       });
       setStatusMsg('Gửi liên hệ thành công!');
       setContact({ fullName: '', phone: '', email: '', roomId: '', message: '' });
@@ -79,7 +76,7 @@ export default function GuestRoomsPage() {
       <div>
         {rooms.map((room) => (
           <div key={room._id}>
-            <h3>Phòng {room.roomNumber} ({room.status})</h3>
+            <h3>Phòng {room.name}</h3>
             <p>Giá: {room.price.toLocaleString()} đ/tháng | Diện tích: {room.area} m²</p>
             <p>Dãy: {room.buildingId?.name} - {room.buildingId?.address}</p>
             <button type="button" onClick={() => setContact((prev) => ({ ...prev, roomId: room._id }))}>
