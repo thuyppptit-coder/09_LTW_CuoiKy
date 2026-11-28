@@ -1,4 +1,6 @@
 import Room from "../models/Room.js";
+const STATUSES = ["available", "occupied", "maintenance"];
+const isOwner = (req) => req.user?.role === "owner";
 
 export const getRooms = async (req, res, next) => {
   try {
@@ -15,7 +17,9 @@ export const getRooms = async (req, res, next) => {
     } = req.query;
 
     const query = {};
-    if (status) query.status = status;
+       // Khách và người thuê chỉ thấy phòng trống. Chủ trọ lọc tùy ý
+    if (!isOwner(req)) query.status = "available";
+    else if (STATUSES.includes(status)) query.status = status;
     if (buildingId) query.buildingId = buildingId;
     if (q) query.name = { $regex: q.trim(), $options: "i" };
 
