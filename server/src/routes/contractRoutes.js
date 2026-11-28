@@ -9,7 +9,7 @@ import { protect, authorize } from "../middleware/auth.js";
 const router = Router();
 
 router.use(protect);
-router.get("/", getContracts);
+router.get("/", authorize("owner", "tenant"), getContracts);
 router.post("/", authorize("owner"), createContract);
 router.patch("/:id/end", authorize("owner"), endContract);
 

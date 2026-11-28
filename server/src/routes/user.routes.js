@@ -8,7 +8,7 @@ const router = express.Router();
 router.get("/", protect, authorize("owner"), async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.role) filter.role = req.query.role;
+    if (req.query.role) filter.role = req.query.role === "owner" ? "owner" : "tenant";
     const users = await User.find(filter).select("-password");
     res.status(200).json({ success: true, data: users });
   } catch (err) {
