@@ -9,6 +9,9 @@ import TenantArea from "./pages/TenantArea";
 import NotFound from "./pages/NotFound";
 import TenantRepairs from "./pages/tenant/Repairs";
 import OwnerRepairs from "./pages/owner/Repairs";
+import TenantOverview from "./pages/tenant/Overview";
+import TenantInvoices from "./pages/tenant/Invoices";
+import TenantInvoiceDetail from "./pages/tenant/InvoiceDetail";
 import RoomDetail from "./pages/RoomDetail";
 import OwnerBuildings from "./pages/owner/Buildings";
 import OwnerRooms from "./pages/owner/Rooms";
@@ -40,7 +43,9 @@ const App = () => (
       {/* Chỉ người thuê. A thêm route con vào đây */}
       <Route element={<ProtectedRoute roles={["tenant"]} />}>
         <Route path="tenant" element={<TenantArea />}>
-          <Route index element={<p>Phòng và hợp đồng của tôi</p>} />
+          <Route index element={<TenantOverview />} />
+          <Route path="invoices" element={<TenantInvoices />} />
+          <Route path="invoices/:id" element={<TenantInvoiceDetail />} />
           <Route path="repairs" element={<TenantRepairs />} />
         </Route>
       </Route>
