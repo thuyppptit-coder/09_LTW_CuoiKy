@@ -75,6 +75,7 @@ const Repairs = () => {
                                 <div>
                                     <h4 className="font-medium">{r.title}</h4>
                                     <p className="text-sm text-gray-500">
+                                        {r.roomId?.name && `Phòng ${r.roomId.name} · `}
                                         {r.tenantId?.name} {r.tenantId?.phone && `· ${r.tenantId.phone}`}
                                     </p>
                                 </div>
