@@ -20,6 +20,9 @@ const Overview = () => {
     }
 
     const room = contract.roomId;
+    if (!room) {
+        return <p className="text-gray-500">Không tìm thấy thông tin phòng của hợp đồng hiện tại.</p>;
+    }
     return (
         <div className="grid gap-6 md:grid-cols-2">
             <section>
