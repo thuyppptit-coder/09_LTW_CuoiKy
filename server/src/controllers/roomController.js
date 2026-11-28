@@ -17,7 +17,7 @@ export const getRooms = async (req, res, next) => {
     const query = {};
     if (status) query.status = status;
     if (buildingId) query.buildingId = buildingId;
-    if (q) query.roomNumber = { $regex: q.trim(), $options: "i" };
+    if (q) query.name = { $regex: q.trim(), $options: "i" };
 
     if (minPrice !== undefined || maxPrice !== undefined) {
       query.price = {};
@@ -37,7 +37,7 @@ export const getRooms = async (req, res, next) => {
 
     const [rooms, total] = await Promise.all([
       Room.find(query)
-        .populate("buildingId", "name address electricityPrice waterPrice serviceFee")
+        .populate("buildingId", "name address electricPrice waterPrice serviceFee")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),
@@ -62,7 +62,7 @@ export const getRoomById = async (req, res, next) => {
   try {
     const room = await Room.findById(req.params.id).populate(
       "buildingId",
-      "name address electricityPrice waterPrice serviceFee"
+      "name address electricPrice waterPrice serviceFee"
     );
     if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
     res.json({ data: room });

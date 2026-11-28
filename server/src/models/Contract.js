@@ -25,5 +25,6 @@ const contractSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+contractSchema.index({ roomId: 1 }, { unique: true, partialFilterExpression: { status: "active" } });
 
 export default mongoose.model("Contract", contractSchema);
