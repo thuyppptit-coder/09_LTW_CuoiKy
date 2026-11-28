@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import api from '../services/api';
 import { fetchRooms } from '../features/rooms/roomSlice';
 import { createContract, endContract, fetchContracts } from '../features/contracts/contractSlice';
+import ContractCard from "../components/ContractCard";
 
 const emptyForm = { roomId: '', tenantId: '', startDate: '', endDate: '', deposit: '', rent: '' };
 
@@ -110,19 +111,11 @@ export default function OwnerContractsPage() {
       </form>
 
       {loading && <p>Đang tải danh sách hợp đồng...</p>}
-      <ul>
-        {contracts.map((c) => (
-          <li key={c._id}>
-            Phòng {c.roomId?.name} | Người thuê: {c.tenantId?.name} | Trạng thái:{' '}
-            {c.status === 'active' ? 'Đang hiệu lực' : 'Đã kết thúc'}
-            {c.status === 'active' && (
-              <button type="button" onClick={() => handleEnd(c._id)}>
-                Kết thúc hợp đồng
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+    <ul className="mt-4 space-y-3">
+  {contracts.map((c) => (
+    <ContractCard key={c._id} contract={c} onEnd={handleEnd} />
+  ))}
+</ul>
     </div>
   );
 }
