@@ -1,4 +1,5 @@
 import Room from "../models/Room.js";
+import Contract from "../models/Contract.js";
 const STATUSES = ["available", "occupied", "maintenance"];
 const isOwner = (req) => req.user?.role === "owner";
 
@@ -17,7 +18,7 @@ export const getRooms = async (req, res, next) => {
     } = req.query;
 
     const query = {};
-       // Khách và người thuê chỉ thấy phòng trống. Chủ trọ lọc tùy ý
+    // Khách và người thuê chỉ thấy phòng trống. Chủ trọ lọc tùy ý
     if (!isOwner(req)) query.status = "available";
     else if (STATUSES.includes(status)) query.status = status;
     if (buildingId) query.buildingId = buildingId;
@@ -68,7 +69,9 @@ export const getRoomById = async (req, res, next) => {
       "buildingId",
       "name address electricPrice waterPrice serviceFee"
     );
-    if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
+    if (!room || (!isOwner(req) && room.status !== "available")) {
+      return res.status(404).json({ message: "Không tìm thấy phòng" });
+    }
     res.json({ data: room });
   } catch (err) {
     next(err);
@@ -99,8 +102,12 @@ export const updateRoom = async (req, res, next) => {
 
 export const deleteRoom = async (req, res, next) => {
   try {
-    const room = await Room.findByIdAndDelete(req.params.id);
+    const room = await Room.findById(req.params.id);
     if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
+    if (await Contract.exists({ roomId: room._id, status: "active" })) {
+      return res.status(409).json({ message: "Không thể xóa phòng đang có hợp đồng hiệu lực" });
+    }
+    await room.deleteOne();
     res.json({ message: "Đã xóa phòng" });
   } catch (err) {
     next(err);
