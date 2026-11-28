@@ -6,7 +6,7 @@ import {
   deleteBuilding,
 } from "../controllers/buildingController.js";
 // Thay bằng tên hàm thực tế từ middleware của A (ví dụ protect, authorize)
-import { protect, authorize } from "../middleware/authMiddleware.js";
+import { protect, authorize } from "../middleware/auth.js";
 
 const router = Router();
 
