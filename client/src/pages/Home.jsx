@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import GuestRoomsPage from "./GuestRoomsPage";
 
 const Home = () => {
     const { user, loading } = useAuth();
@@ -13,14 +14,14 @@ const Home = () => {
     }
 
     if (!user) {
-        return <Navigate to="/login" replace />;
+        return <GuestRoomsPage />;
     }
 
     if (user.role === "owner") {
-        return <Navigate to="/owner/buildings" replace />;
+        return <Navigate to="/owner/Buildings" replace />;
     }
 
-    return <Navigate to="/tenant/room" replace />;
+    return <Navigate to="/tenant" replace />;
 };
 
 export default Home;

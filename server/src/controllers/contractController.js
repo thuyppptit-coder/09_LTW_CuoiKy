@@ -1,0 +1,95 @@
+import Contract from "../models/Contract.js";
+import Room from "../models/Room.js";
+
+export const getContracts = async (req, res, next) => {
+  try {
+    const filter = req.user.role === "tenant" ? { tenantId: req.user.id } : {};
+    const contracts = await Contract.find(filter)
+      .populate("roomId", "name price area status buildingId")
+      .populate("tenantId", "name email phone")
+      .sort({ createdAt: -1 });
+    res.json({ data: contracts });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createContract = async (req, res, next) => {
+  try {
+    const { roomId, tenantId, startDate, endDate, rent, deposit } = req.body;
+
+    // Ngày kết thúc phải sau ngày bắt đầu
+    if (!startDate || !endDate || new Date(endDate) <= new Date(startDate)) {
+      return res
+        .status(400)
+        .json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
+    }
+
+    const room = await Room.findById(roomId);
+    if (!room) {
+      return res.status(404).json({ message: "Không tìm thấy phòng" });
+    }
+
+    // Phòng đang bảo trì thì không cho tạo hợp đồng
+    if (room.status === "maintenance") {
+      return res
+        .status(400)
+        .json({ message: "Phòng đang bảo trì, không thể tạo hợp đồng" });
+    }
+
+    // Phòng đã có hợp đồng hiệu lực
+    const activeContract = await Contract.findOne({ roomId, status: "active" });
+    if (activeContract || room.status === "occupied") {
+      return res.status(409).json({
+        message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
+      });
+    }
+
+    const contract = await Contract.create({
+      roomId,
+      tenantId,
+      startDate,
+      endDate,
+      rent: rent !== "" && rent !== undefined ? Number(rent) : room.price,
+      deposit: deposit !== "" && deposit !== undefined ? Number(deposit) : 0,
+      status: "active",
+    });
+
+    room.status = "occupied";
+    await room.save();
+
+    res.status(201).json({ data: contract });
+  } catch (err) {
+    // Lỗi trùng unique index (2 request tạo cùng lúc)
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
+      });
+    }
+    next(err);
+  }
+};
+
+export const endContract = async (req, res, next) => {
+  try {
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) {
+      return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    }
+
+    // Chặn kết thúc lại hợp đồng đã kết thúc
+    if (contract.status === "ended") {
+      return res.status(400).json({ message: "Hợp đồng đã kết thúc trước đó" });
+    }
+
+    contract.status = "ended";
+    contract.endedAt = new Date(); // không ghi đè endDate
+    await contract.save();
+
+    await Room.findByIdAndUpdate(contract.roomId, { status: "available" });
+
+    res.json({ message: "Đã kết thúc hợp đồng", data: contract });
+  } catch (err) {
+    next(err);
+  }
+};

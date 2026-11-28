@@ -5,6 +5,11 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 import repairRoutes from "./routes/repairRoutes.js";
+import buildingRoutes from "./routes/buildingRoutes.js";
+import roomRoutes from "./routes/roomRoutes.js";
+import contractRoutes from "./routes/contractRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
+import userRoutes from "./routes/user.routes.js";
 
 dotenv.config();
 
@@ -19,7 +24,11 @@ app.get("/api/health", (req, res) => {
 });
 app.use("/api/auth", authRoutes);
 app.use("/api/repairs", repairRoutes);
-
+app.use("/api/buildings", buildingRoutes);
+app.use("/api/rooms", roomRoutes);
+app.use("/api/contracts", contractRoutes);
+app.use("/api/contacts", contactRoutes);
+app.use("/api/users", userRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
