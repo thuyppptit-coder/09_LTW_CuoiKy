@@ -5,7 +5,7 @@ export const getContracts = async (req, res, next) => {
   try {
     const filter = req.user.role === "tenant" ? { tenantId: req.user.id } : {};
     const contracts = await Contract.find(filter)
-      .populate("roomId", "roomNumber price area status buildingId")
+      .populate("roomId", "name price area status buildingId")
       .populate("tenantId", "name email phone")
       .sort({ createdAt: -1 });
     res.json({ data: contracts });
@@ -16,19 +16,30 @@ export const getContracts = async (req, res, next) => {
 
 export const createContract = async (req, res, next) => {
   try {
-    const { roomId, tenantId, startDate, endDate, monthlyRent, deposit } = req.body;
+    const { roomId, tenantId, startDate, endDate, rent, deposit } = req.body;
+
+    // Ngày kết thúc phải sau ngày bắt đầu
+    if (!startDate || !endDate || new Date(endDate) <= new Date(startDate)) {
+      return res
+        .status(400)
+        .json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
+    }
 
     const room = await Room.findById(roomId);
     if (!room) {
       return res.status(404).json({ message: "Không tìm thấy phòng" });
     }
 
-    const activeContract = await Contract.findOne({
-      roomId,
-      status: "Hiệu lực",
-    });
+    // Phòng đang bảo trì thì không cho tạo hợp đồng
+    if (room.status === "maintenance") {
+      return res
+        .status(400)
+        .json({ message: "Phòng đang bảo trì, không thể tạo hợp đồng" });
+    }
 
-    if (activeContract || room.status === "Đang thuê") {
+    // Phòng đã có hợp đồng hiệu lực
+    const activeContract = await Contract.findOne({ roomId, status: "active" });
+    if (activeContract || room.status === "occupied") {
       return res.status(409).json({
         message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
       });
@@ -39,32 +50,43 @@ export const createContract = async (req, res, next) => {
       tenantId,
       startDate,
       endDate,
-      monthlyRent: monthlyRent !== "" && monthlyRent !== undefined ? Number(monthlyRent) : room.price,
+      rent: rent !== "" && rent !== undefined ? Number(rent) : room.price,
       deposit: deposit !== "" && deposit !== undefined ? Number(deposit) : 0,
-      status: "Hiệu lực",
+      status: "active",
     });
 
-    room.status = "Đang thuê";
+    room.status = "occupied";
     await room.save();
 
     res.status(201).json({ data: contract });
   } catch (err) {
+    // Lỗi trùng unique index (2 request tạo cùng lúc)
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
+      });
+    }
     next(err);
   }
 };
 
-export const terminateContract = async (req, res, next) => {
+export const endContract = async (req, res, next) => {
   try {
     const contract = await Contract.findById(req.params.id);
     if (!contract) {
       return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
     }
 
-    contract.status = "Đã kết thúc";
-    contract.endDate = req.body?.endDate || new Date();
+    // Chặn kết thúc lại hợp đồng đã kết thúc
+    if (contract.status === "ended") {
+      return res.status(400).json({ message: "Hợp đồng đã kết thúc trước đó" });
+    }
+
+    contract.status = "ended";
+    contract.endedAt = new Date(); // không ghi đè endDate
     await contract.save();
 
-    await Room.findByIdAndUpdate(contract.roomId, { status: "Trống" });
+    await Room.findByIdAndUpdate(contract.roomId, { status: "available" });
 
     res.json({ message: "Đã kết thúc hợp đồng", data: contract });
   } catch (err) {
