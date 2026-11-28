@@ -18,7 +18,7 @@ const Home = () => {
     }
 
     if (user.role === "owner") {
-        return <Navigate to="/owner" replace />;
+        return <Navigate to="/owner/Buildings" replace />;
     }
 
     return <Navigate to="/tenant" replace />;

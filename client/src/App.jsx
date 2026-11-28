@@ -9,6 +9,11 @@ import TenantArea from "./pages/TenantArea";
 import NotFound from "./pages/NotFound";
 import TenantRepairs from "./pages/tenant/Repairs";
 import OwnerRepairs from "./pages/owner/Repairs";
+import RoomDetail from "./pages/RoomDetail";
+import OwnerBuildings from "./pages/owner/Buildings";
+import OwnerRooms from "./pages/owner/Rooms";
+import OwnerContacts from "./pages/owner/Contacts";
+import OwnerContractsPage from "./pages/OwnerContractsPage";
 
 const App = () => (
   <Routes>
@@ -17,12 +22,18 @@ const App = () => (
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
+      <Route path="rooms/:id" element={<RoomDetail />} />
 
       {/* Chỉ chủ trọ. B, C thêm <Route> con vào đây */}
       <Route element={<ProtectedRoute roles={["owner"]} />}>
         <Route path="owner" element={<OwnerArea />}>
           <Route index element={<p>Tổng quan (C làm dashboard)</p>} />
           <Route path="repairs" element={<OwnerRepairs />} />
+          <Route path="buildings" element={<OwnerBuildings />} />
+          <Route path="rooms" element={<OwnerRooms />} />
+          <Route path="rooms/:id" element={<RoomDetail />} />
+          <Route path="contacts" element={<OwnerContacts />} />
+          <Route path="contracts" element={<OwnerContractsPage />} />
         </Route>
       </Route>
 
