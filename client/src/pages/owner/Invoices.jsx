@@ -4,9 +4,15 @@ import useFetch from "../../hooks/useFetch";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import Pagination from "../../components/Pagination";
-import InvoiceCard from "../../components/InvoiceCard"; // SỬA: thêm component thẻ hóa đơn
-import InvoiceDetailModal from "../../components/InvoiceDetailModal"; // SỬA: thêm component chi tiết
-import { STATUS_LABELS, NEXT_STATUS, ACTION_PATH } from "../../utils/invoiceStatus"; // SỬA: bỏ các import không còn dùng
+import InvoiceCard from "../../components/InvoiceCard";
+import InvoiceDetailModal from "../../components/InvoiceDetailModal";
+import Spinner from "../../components/Spinner";
+import EmptyState from "../../components/EmptyState";
+import { InvoiceIcon } from "../../components/Icons";
+import { STATUS_LABELS, NEXT_STATUS, ACTION_PATH } from "../../utils/invoiceStatus";
+
+const filterInputClass =
+    "min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
 
 const Invoices = () => {
     const [month, setMonth] = useState("");
@@ -51,25 +57,29 @@ const Invoices = () => {
     };
 
     return (
-        <div>
-            <div className="mb-4 flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                    <label htmlFor="month" className="text-sm font-medium">Tháng:</label>
+        <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-4 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <label htmlFor="month" className="text-sm font-medium opacity-75">
+                        Tháng:
+                    </label>
                     <input
                         id="month"
                         type="month"
                         value={month}
                         onChange={handleMonth}
-                        className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
+                        className={`${filterInputClass} tabular-nums`}
                     />
                 </div>
-                <div className="flex items-center gap-2">
-                    <label htmlFor="status" className="text-sm font-medium">Trạng thái:</label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <label htmlFor="status" className="text-sm font-medium opacity-75">
+                        Trạng thái:
+                    </label>
                     <select
                         id="status"
                         value={status}
                         onChange={handleStatus}
-                        className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
+                        className={filterInputClass}
                     >
                         <option value="">Tất cả</option>
                         {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -79,15 +89,21 @@ const Invoices = () => {
                 </div>
             </div>
 
-            {(error || actionError) && <p className="mb-3 text-sm text-red-600">{error || actionError}</p>}
+            {(error || actionError) && (
+                <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
+                    {error || actionError}
+                </p>
+            )}
 
             {loading ? (
-                <p>Đang tải...</p>
+                <Spinner />
             ) : invoices.length === 0 ? (
-                <p className="text-gray-500">Chưa có hóa đơn nào.</p>
+                <EmptyState
+                    icon={<InvoiceIcon className="h-6 w-6" />}
+                    title="Chưa có hóa đơn nào."
+                />
             ) : (
                 <ul className="space-y-3">
-                    {/* SỬA: mỗi hóa đơn là một InvoiceCard thay cho khối <li> dài */}
                     {invoices.map((inv) => (
                         <InvoiceCard
                             key={inv._id}
@@ -102,8 +118,9 @@ const Invoices = () => {
             <Pagination page={page} totalPages={data?.totalPages ?? 1} onPageChange={setPage} />
 
             <Modal open={!!confirming} title="Xác nhận" onClose={() => setConfirming(null)}>
-                <p className="mb-4">
-                    Chuyển hóa đơn phòng {confirming?.roomId?.name ?? "—"} tháng {confirming?.month} sang trạng thái{" "}
+                <p className="mb-5 text-sm leading-relaxed">
+                    Chuyển hóa đơn phòng <strong>{confirming?.roomId?.name ?? "—"}</strong> tháng{" "}
+                    <strong className="tabular-nums">{confirming?.month}</strong> sang trạng thái{" "}
                     <strong>{confirming && STATUS_LABELS[NEXT_STATUS[confirming.status]]}</strong>?
                 </p>
                 <div className="flex justify-end gap-2">
@@ -112,7 +129,6 @@ const Invoices = () => {
                 </div>
             </Modal>
 
-            {/* SỬA: hộp thoại chi tiết thành component riêng */}
             <InvoiceDetailModal invoice={detail} onClose={() => setDetail(null)} />
         </div>
     );

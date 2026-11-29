@@ -1,8 +1,8 @@
 import Modal from "./Modal";
+import Button from "./Button";
 import { formatMoney } from "../utils/invoiceStatus";
 
 const InvoiceDetailModal = ({ invoice, onClose }) => {
-    // In hóa đơn: đặt tên file PDF theo tháng và phòng, in xong trả lại tiêu đề trang
     const handlePrint = () => {
         const oldTitle = document.title;
         document.title = `hoa-don-${invoice.month}-${invoice.roomId?.name ?? "phong"}`;
@@ -24,48 +24,55 @@ const InvoiceDetailModal = ({ invoice, onClose }) => {
                         <h2 className="mb-4 hidden text-center text-xl font-bold print:block">
                             HÓA ĐƠN TIỀN PHÒNG THÁNG {invoice.month}
                         </h2>
-                        <ul className="space-y-2 text-sm">
-                            <li className="flex justify-between">
-                                <span>Phòng</span><span>{invoice.roomId?.name ?? "—"}</span>
+                        <ul className="divide-y divide-black/10 text-sm dark:divide-white/10">
+                            <li className="flex justify-between gap-4 py-2.5">
+                                <span className="opacity-70">Phòng</span>
+                                <span className="font-semibold">{invoice.roomId?.name ?? "—"}</span>
                             </li>
                             {invoice.tenantId?.name && (
-                                <li className="flex justify-between">
-                                    <span>Người thuê</span><span>{invoice.tenantId.name}</span>
+                                <li className="flex justify-between gap-4 py-2.5">
+                                    <span className="opacity-70">Người thuê</span>
+                                    <span className="font-semibold">{invoice.tenantId.name}</span>
                                 </li>
                             )}
-                            <li className="flex justify-between">
-                                <span>Tiền phòng</span><span>{formatMoney(invoice.roomFee)}</span>
+                            <li className="flex justify-between gap-4 py-2.5">
+                                <span className="opacity-70">Tiền phòng</span>
+                                <span className="font-medium tabular-nums">{formatMoney(invoice.roomFee)}</span>
                             </li>
-                            <li className="flex justify-between">
-                                <span>Điện ({invoice.electricOld} → {invoice.electricNew}) × {formatMoney(invoice.electricPrice)}</span>
-                                <span>{formatMoney(invoice.electricFee)}</span>
+                            <li className="flex justify-between gap-4 py-2.5">
+                                <span className="opacity-70 tabular-nums">
+                                    Điện ({invoice.electricOld} → {invoice.electricNew}) × {formatMoney(invoice.electricPrice)}
+                                </span>
+                                <span className="shrink-0 font-medium tabular-nums">{formatMoney(invoice.electricFee)}</span>
                             </li>
-                            <li className="flex justify-between">
-                                <span>Nước ({invoice.waterOld} → {invoice.waterNew}) × {formatMoney(invoice.waterPrice)}</span>
-                                <span>{formatMoney(invoice.waterFee)}</span>
+                            <li className="flex justify-between gap-4 py-2.5">
+                                <span className="opacity-70 tabular-nums">
+                                    Nước ({invoice.waterOld} → {invoice.waterNew}) × {formatMoney(invoice.waterPrice)}
+                                </span>
+                                <span className="shrink-0 font-medium tabular-nums">{formatMoney(invoice.waterFee)}</span>
                             </li>
-                            <li className="flex justify-between">
-                                <span>Phí dịch vụ</span><span>{formatMoney(invoice.serviceFee)}</span>
+                            <li className="flex justify-between gap-4 py-2.5">
+                                <span className="opacity-70">Phí dịch vụ</span>
+                                <span className="font-medium tabular-nums">{formatMoney(invoice.serviceFee)}</span>
                             </li>
-                            <li className="flex justify-between border-t pt-2 font-semibold">
-                                <span>Tổng cộng</span><span>{formatMoney(invoice.total)}</span>
+                            <li className="flex justify-between gap-4 border-t-2 border-dashed border-black/15 pt-3 text-base font-bold dark:border-white/15">
+                                <span>Tổng cộng</span>
+                                <span className="tabular-nums">{formatMoney(invoice.total)}</span>
                             </li>
                             {invoice.paidAt && (
-                                <li className="text-gray-500">
-                                    Đã thu lúc {new Date(invoice.paidAt).toLocaleString("vi-VN")}
+                                <li className="border-t-0 pt-3">
+                                    <span className="inline-flex rounded-full bg-pastel-green/25 px-3 py-1 text-xs font-medium text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-200">
+                                        Đã thu lúc {new Date(invoice.paidAt).toLocaleString("vi-VN")}
+                                    </span>
                                 </li>
                             )}
                         </ul>
                     </div>
 
-                    <div className="mt-4 flex justify-end print:hidden">
-                        <button
-                            type="button"
-                            onClick={handlePrint}
-                            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
-                        >
+                    <div className="mt-5 flex justify-end print:hidden">
+                        <Button type="button" onClick={handlePrint}>
                             In / Lưu PDF
-                        </button>
+                        </Button>
                     </div>
                 </>
             )}

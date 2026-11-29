@@ -3,6 +3,9 @@ import api from "../../services/api";
 import useFetch from "../../hooks/useFetch";
 import Button from "../../components/Button";
 import ReadingRow from "../../components/ReadingRow";
+import Spinner from "../../components/Spinner";
+import EmptyState from "../../components/EmptyState";
+import { GaugeIcon } from "../../components/Icons";
 import { validateRow } from "../../utils/readingValidation";
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
@@ -14,7 +17,6 @@ const Readings = () => {
     const [message, setMessage] = useState(null);
     const [saving, setSaving] = useState(false);
 
-    // Phòng đang thuê (API của B) + chỉ số cũ lấy từ hóa đơn các tháng trước (API của C)
     const roomsRes = useFetch("/rooms?status=occupied&limit=100");
     const latestRes = useFetch(`/stats/latest-readings?month=${month}`);
 
@@ -52,7 +54,6 @@ const Readings = () => {
 
     const handleMonthChange = (e) => {
         setMonth(e.target.value);
-        // Đổi tháng thì bỏ số đã gõ, tránh lưu nhầm vào tháng khác
         setValues({});
         setServerErrors({});
         setMessage(null);
@@ -104,7 +105,6 @@ const Readings = () => {
         }
         setServerErrors(errs);
 
-        // Giữ lại các dòng lỗi để sửa, bỏ các dòng đã lưu thành công
         setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => errs[id])));
         setSaving(false);
         setMessage({
@@ -118,61 +118,89 @@ const Readings = () => {
     const loading = roomsRes.loading || latestRes.loading;
 
     return (
-        <div>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <label htmlFor="month" className="text-sm font-medium">Tháng:</label>
-                <input
-                    id="month"
-                    type="month"
-                    value={month}
-                    onChange={handleMonthChange}
-                    className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
-                />
+        <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="month" className="text-sm font-medium opacity-75">
+                        Tháng:
+                    </label>
+                    <input
+                        id="month"
+                        type="month"
+                        value={month}
+                        onChange={handleMonthChange}
+                        className="min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20"
+                    />
+                </div>
+                <p className="text-xs opacity-70 tabular-nums">
+                    Đã nhập {filled.length} / {rooms.length} phòng
+                </p>
             </div>
 
-            {loadError && <p className="mb-3 text-sm text-red-600">{loadError}</p>}
-            {loading && <p className="mb-3 text-sm text-gray-500">Đang tải danh sách phòng...</p>}
-            {!loading && !loadError && rooms.length === 0 && (
-                <p className="mb-3 text-gray-500">Chưa có phòng nào đang thuê.</p>
+            {loadError && (
+                <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
+                    {loadError}
+                </p>
             )}
 
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                    <thead>
-                        <tr className="text-gray-500">
-                            <th className="px-2 py-2">Phòng</th>
-                            <th className="px-2 py-2">Điện cũ</th>
-                            <th className="px-2 py-2">Điện mới</th>
-                            <th className="px-2 py-2">Đã dùng</th>
-                            <th className="px-2 py-2">Nước cũ</th>
-                            <th className="px-2 py-2">Nước mới</th>
-                            <th className="px-2 py-2">Đã dùng</th>
-                            <th className="px-2 py-2">Server</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {results.map(({ room, errors }) => (
-                            <ReadingRow
-                                key={room._id}
-                                room={room}
-                                values={values[room._id]}
-                                errors={errors}
-                                serverError={serverErrors[room._id]}
-                                onChange={handleChange}
-                                registerInput={registerInput}
-                            />
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            {loading ? (
+                <Spinner />
+            ) : !loadError && rooms.length === 0 ? (
+                <EmptyState
+                    icon={<GaugeIcon className="h-6 w-6" />}
+                    title="Chưa có phòng nào đang thuê."
+                />
+            ) : (
+                <section className="overflow-hidden rounded-3xl bg-cream-card p-5 dark:bg-slate-900">
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[680px] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-black/10 text-xs uppercase tracking-wide opacity-60 dark:border-white/10">
+                                    <th className="px-3 pb-3 font-medium">Phòng</th>
+                                    <th className="px-3 pb-3 font-medium">Điện cũ</th>
+                                    <th className="px-3 pb-3 font-medium">Điện mới</th>
+                                    <th className="px-3 pb-3 font-medium">Đã dùng</th>
+                                    <th className="px-3 pb-3 font-medium">Nước cũ</th>
+                                    <th className="px-3 pb-3 font-medium">Nước mới</th>
+                                    <th className="px-3 pb-3 font-medium">Đã dùng</th>
+                                    <th className="px-3 pb-3 font-medium">Server</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-black/10 dark:divide-white/10">
+                                {results.map(({ room, errors }) => (
+                                    <ReadingRow
+                                        key={room._id}
+                                        room={room}
+                                        values={values[room._id]}
+                                        errors={errors}
+                                        serverError={serverErrors[room._id]}
+                                        onChange={handleChange}
+                                        registerInput={registerInput}
+                                    />
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
 
             {message && (
-                <p className={`mt-3 text-sm ${message.ok ? "text-green-700" : "text-red-600"}`}>{message.text}</p>
+                <p
+                    className={`rounded-2xl px-4 py-3 text-sm ${
+                        message.ok
+                            ? "bg-pastel-green/25 text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-200"
+                            : "bg-rose-200/70 text-rose-950 dark:bg-rose-500/20 dark:text-rose-200"
+                    }`}
+                >
+                    {message.text}
+                </p>
             )}
 
-            <Button className="mt-4" onClick={handleSave}>
-                {saving ? "Đang lưu..." : "Lưu hóa đơn"}
-            </Button>
+            <div>
+                <Button onClick={handleSave} disabled={saving}>
+                    {saving ? "Đang lưu..." : "Lưu hóa đơn"}
+                </Button>
+            </div>
         </div>
     );
 };

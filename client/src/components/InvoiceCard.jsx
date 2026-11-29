@@ -1,5 +1,6 @@
 import Button from "./Button";
 import Badge from "./Badge";
+import { InvoiceIcon } from "./Icons";
 import {
     STATUS_LABELS,
     STATUS_COLORS,
@@ -9,20 +10,28 @@ import {
 } from "../utils/invoiceStatus";
 
 const InvoiceCard = ({ invoice, onDetail, onAction }) => (
-    <li className="rounded border border-gray-200 p-3 dark:border-gray-700">
-        <div className="flex items-start justify-between gap-2">
+    <li className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-cream-card p-5 dark:bg-slate-900">
+        <div className="flex items-start gap-3.5">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
+                <InvoiceIcon className="h-5 w-5" />
+            </span>
             <div>
-                <h4 className="font-medium">
-                    Phòng {invoice.roomId?.name ?? "—"} · Tháng {invoice.month}
-                </h4>
-                <p className="text-sm text-gray-500">
+                <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold tracking-tight">
+                        Phòng {invoice.roomId?.name ?? "—"} · Tháng {invoice.month}
+                    </h3>
+                    <Badge color={STATUS_COLORS[invoice.status]}>{STATUS_LABELS[invoice.status]}</Badge>
+                </div>
+                <p className="mt-1 text-xs opacity-70 tabular-nums">
                     Điện {invoice.electricOld} → {invoice.electricNew} · Nước {invoice.waterOld} → {invoice.waterNew}
                 </p>
-                <p className="mt-1 font-semibold">{formatMoney(invoice.total)}</p>
+                <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums">
+                    {formatMoney(invoice.total)}
+                </p>
             </div>
-            <Badge color={STATUS_COLORS[invoice.status]}>{STATUS_LABELS[invoice.status]}</Badge>
         </div>
-        <div className="mt-3 flex gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={() => onDetail(invoice)}>Chi tiết</Button>
             {onAction && NEXT_STATUS[invoice.status] && (
                 <Button onClick={() => onAction(invoice)}>{NEXT_LABELS[invoice.status]}</Button>
