@@ -43,10 +43,9 @@ Bài tập lớn cuối kỳ môn **Lập trình Web** — **Đề 4: Quản lý
 ---
 
 ## Yêu cầu môi trường
-
-- **Node.js** `>= 18` và `npm`
-- **MongoDB** (cài cục bộ hoặc MongoDB Atlas)
-- Tài khoản **Cloudinary**
+- Node.js >= 20.19 và npm
+- MongoDB (cài cục bộ hoặc MongoDB Atlas)
+- Tài khoản Cloudinary (chỉ cần để gửi ảnh yêu cầu sửa chữa; các chức năng khác chạy bình thường nếu thiếu)
 
 ---
 
