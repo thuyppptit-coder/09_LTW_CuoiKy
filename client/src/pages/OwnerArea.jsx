@@ -10,9 +10,11 @@ const OwnerArea = () => (
             <NavLink to="/owner" end className={subLink}>Tổng quan</NavLink>
             <NavLink to="/owner/repairs" className={subLink}>Sửa chữa</NavLink>
             <NavLink to="/owner/buildings" className={subLink}>Dãy trọ</NavLink>
-<NavLink to="/owner/rooms" className={subLink}>Phòng</NavLink>
-<NavLink to="/owner/contracts" className={subLink}>Hợp đồng</NavLink>
-<NavLink to="/owner/contacts" className={subLink}>Liên hệ</NavLink>
+            <NavLink to="/owner/rooms" className={subLink}>Phòng</NavLink>
+            <NavLink to="/owner/contracts" className={subLink}>Hợp đồng</NavLink>
+            <NavLink to="/owner/contacts" className={subLink}>Liên hệ</NavLink>
+            <NavLink to="/owner/invoices" className={subLink}>Hóa đơn</NavLink>
+            <NavLink to="/owner/readings" className={subLink}>Nhập chỉ số</NavLink>
         </nav>
         <Outlet />
     </section>
