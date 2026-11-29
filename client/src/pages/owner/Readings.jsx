@@ -1,27 +1,32 @@
-import { useState, useMemo, useRef } from "react"; 
+import { useState, useMemo, useRef } from "react";
 import api from "../../services/api";
+import useFetch from "../../hooks/useFetch";
 import Button from "../../components/Button";
 import ReadingRow from "../../components/ReadingRow";
 import { validateRow } from "../../utils/readingValidation";
 
-const USE_DEMO_DATA = true;
-const DEMO_ROOMS = [
-    { _id: "demo-1", name: "P101", electricOld: 120, waterOld: 15 },
-    { _id: "demo-2", name: "P102", electricOld: 340, waterOld: 42 },
-    { _id: "demo-3", name: "P201", electricOld: 87, waterOld: 9 },
-    { _id: "demo-4", name: "P202", electricOld: 205, waterOld: 30 },
-];
-
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
 const Readings = () => {
-    const rooms = DEMO_ROOMS;
-
     const [month, setMonth] = useState(currentMonth());
-    const [values, setValues] = useState({}); 
-    const [serverErrors, setServerErrors] = useState({}); 
-    const [message, setMessage] = useState(null); 
+    const [values, setValues] = useState({});
+    const [serverErrors, setServerErrors] = useState({});
+    const [message, setMessage] = useState(null);
     const [saving, setSaving] = useState(false);
+
+    // Phòng đang thuê (API của B) + chỉ số cũ lấy từ hóa đơn các tháng trước (API của C)
+    const roomsRes = useFetch("/rooms?status=occupied&limit=100");
+    const latestRes = useFetch(`/stats/latest-readings?month=${month}`);
+
+    const rooms = useMemo(() => {
+        const list = roomsRes.data?.data ?? [];
+        const map = latestRes.data?.readings ?? {};
+        return list.map((r) => ({
+            ...r,
+            electricOld: map[r._id]?.electricOld ?? 0,
+            waterOld: map[r._id]?.waterOld ?? 0,
+        }));
+    }, [roomsRes.data, latestRes.data]);
 
     const inputRefs = useRef({});
     const registerInput = (key, el) => {
@@ -45,6 +50,14 @@ const Readings = () => {
     const filled = results.filter((r) => !r.empty);
     const hasError = filled.some((r) => Object.keys(r.errors).length > 0);
 
+    const handleMonthChange = (e) => {
+        setMonth(e.target.value);
+        // Đổi tháng thì bỏ số đã gõ, tránh lưu nhầm vào tháng khác
+        setValues({});
+        setServerErrors({});
+        setMessage(null);
+    };
+
     const handleChange = (roomId, field, value) => {
         setValues((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [field]: value } }));
         setServerErrors((prev) => ({ ...prev, [roomId]: "" }));
@@ -60,19 +73,11 @@ const Readings = () => {
         }
         if (hasError) {
             setMessage({ text: "Còn dòng nhập sai, hãy sửa các ô màu đỏ trước khi lưu.", ok: false });
-            // MỚI: đưa con trỏ vào ô sai đầu tiên
             const firstBad = filled.find((r) => Object.keys(r.errors).length > 0);
             if (firstBad) {
                 const field = firstBad.errors.electricNew ? "electricNew" : "waterNew";
                 inputRefs.current[`${firstBad.room._id}:${field}`]?.focus();
             }
-            return;
-        }
-        if (USE_DEMO_DATA) {
-            setMessage({
-                text: `Dữ liệu của ${filled.length} phòng hợp lệ. Đang dùng dữ liệu giả nên chưa gửi lên server.`,
-                ok: true,
-            });
             return;
         }
 
@@ -99,13 +104,18 @@ const Readings = () => {
         }
         setServerErrors(errs);
 
+        // Giữ lại các dòng lỗi để sửa, bỏ các dòng đã lưu thành công
         setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => errs[id])));
         setSaving(false);
         setMessage({
             text: `Đã tạo ${success} hóa đơn nháp${Object.keys(errs).length ? `, ${Object.keys(errs).length} phòng lỗi` : ""}.`,
             ok: Object.keys(errs).length === 0,
         });
+        if (success > 0) latestRes.refetch();
     };
+
+    const loadError = roomsRes.error || latestRes.error;
+    const loading = roomsRes.loading || latestRes.loading;
 
     return (
         <div>
@@ -115,13 +125,15 @@ const Readings = () => {
                     id="month"
                     type="month"
                     value={month}
-                    onChange={(e) => setMonth(e.target.value)}
+                    onChange={handleMonthChange}
                     className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
                 />
             </div>
 
-            {USE_DEMO_DATA && (
-                <p className="mb-3 text-sm text-yellow-700">Đang dùng dữ liệu phòng giả, chờ API phòng của B.</p>
+            {loadError && <p className="mb-3 text-sm text-red-600">{loadError}</p>}
+            {loading && <p className="mb-3 text-sm text-gray-500">Đang tải danh sách phòng...</p>}
+            {!loading && !loadError && rooms.length === 0 && (
+                <p className="mb-3 text-gray-500">Chưa có phòng nào đang thuê.</p>
             )}
 
             <div className="overflow-x-auto">
@@ -147,7 +159,7 @@ const Readings = () => {
                                 errors={errors}
                                 serverError={serverErrors[room._id]}
                                 onChange={handleChange}
-                                registerInput={registerInput} // MỚI
+                                registerInput={registerInput}
                             />
                         ))}
                     </tbody>

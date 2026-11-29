@@ -1,22 +1,17 @@
-import mongoose from "mongoose";
 import Invoice from "../models/Invoice.js";
+import Room from "../models/Room.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
-
 export const getSummary = asyncHandler(async (req, res) => {
-    
-    const Room = mongoose.models.Room;
     const rooms = { available: 0, occupied: 0, maintenance: 0 };
 
-    if (Room) {
-        const counts = await Room.aggregate([
-            { $group: { _id: "$status", count: { $sum: 1 } } },
-        ]);
-        counts.forEach(({ _id, count }) => {
-            if (_id in rooms) rooms[_id] = count;
-        });
-    }
+    const counts = await Room.aggregate([
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]);
+    counts.forEach(({ _id, count }) => {
+        if (_id in rooms) rooms[_id] = count;
+    });
 
     const overdueRooms = (await Invoice.distinct("roomId", { status: "issued" })).length;
 
@@ -92,4 +87,32 @@ export const getRevenue = asyncHandler(async (req, res) => {
         totalRevenue: months.reduce((sum, m) => sum + m.revenue, 0),
         months,
     });
+});
+
+// GET /api/stats/latest-readings?month=2026-12 (owner)
+// Chỉ số điện/nước mới nhất của các tháng TRƯỚC `month`, theo từng phòng.
+// Bảng nhập chỉ số dùng làm "chỉ số cũ" cho tháng đang nhập.
+export const getLatestReadings = asyncHandler(async (req, res) => {
+    const match = {};
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || "")) {
+        match.month = { $lt: req.query.month };
+    }
+
+    const rows = await Invoice.aggregate([
+        { $match: match },
+        { $sort: { month: -1 } },
+        {
+            $group: {
+                _id: "$roomId",
+                electricOld: { $first: "$electricNew" },
+                waterOld: { $first: "$waterNew" },
+            },
+        },
+    ]);
+
+    const readings = Object.fromEntries(
+        rows.map((r) => [String(r._id), { electricOld: r.electricOld, waterOld: r.waterOld }])
+    );
+
+    res.json({ readings });
 });
