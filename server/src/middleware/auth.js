@@ -26,3 +26,16 @@ export const authorize = (...roles) => (req, res, next) => {
     }
     next();
 };
+// Có token hợp lệ thì gắn req.user, không có thì cho qua như khách
+export const optionalAuth = asyncHandler(async (req, res, next) => {
+    const header = req.headers.authorization || "";
+    if (header.startsWith("Bearer ")) {
+        try {
+            const decoded = jwt.verify(header.split(" ")[1], process.env.JWT_SECRET);
+            req.user = await User.findById(decoded.id);
+        } catch {
+            // token sai: coi như khách
+        }
+    }
+    next();
+});

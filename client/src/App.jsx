@@ -9,9 +9,18 @@ import TenantArea from "./pages/TenantArea";
 import NotFound from "./pages/NotFound";
 import TenantRepairs from "./pages/tenant/Repairs";
 import OwnerRepairs from "./pages/owner/Repairs";
+import TenantOverview from "./pages/tenant/Overview";
+import TenantInvoices from "./pages/tenant/Invoices";
+import TenantInvoiceDetail from "./pages/tenant/InvoiceDetail";
+import RoomDetail from "./pages/RoomDetail";
+import OwnerBuildings from "./pages/owner/Buildings";
+import OwnerRooms from "./pages/owner/Rooms";
+import OwnerContacts from "./pages/owner/Contacts";
+import OwnerContractsPage from "./pages/OwnerContractsPage";
 import OwnerInvoices from "./pages/owner/Invoices";
 import OwnerDashboard from "./pages/owner/Dashboard";
-import OwnerReadings from "./pages/owner/Readings"; 
+import OwnerReadings from "./pages/owner/Readings";
+
 const App = () => (
   <Routes>
     <Route element={<Layout />}>
@@ -19,22 +28,29 @@ const App = () => (
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
+      <Route path="rooms/:id" element={<RoomDetail />} />
 
-      {/* Chỉ chủ trọ. B, C thêm <Route> con vào đây */}
+      {/* Chỉ chủ trọ */}
       <Route element={<ProtectedRoute roles={["owner"]} />}>
         <Route path="owner" element={<OwnerArea />}>
           <Route index element={<OwnerDashboard />} />
           <Route path="repairs" element={<OwnerRepairs />} />
+          <Route path="buildings" element={<OwnerBuildings />} />
+          <Route path="rooms" element={<OwnerRooms />} />
+          <Route path="rooms/:id" element={<RoomDetail />} />
+          <Route path="contacts" element={<OwnerContacts />} />
+          <Route path="contracts" element={<OwnerContractsPage />} />
           <Route path="invoices" element={<OwnerInvoices />} />
-          {/* THÊM: đường dẫn /owner/readings */}
           <Route path="readings" element={<OwnerReadings />} />
         </Route>
       </Route>
 
-      {/* Chỉ người thuê. A thêm route con vào đây */}
+      {/* Chỉ người thuê */}
       <Route element={<ProtectedRoute roles={["tenant"]} />}>
         <Route path="tenant" element={<TenantArea />}>
-          <Route index element={<p>Phòng và hợp đồng của tôi</p>} />
+          <Route index element={<TenantOverview />} />
+          <Route path="invoices" element={<TenantInvoices />} />
+          <Route path="invoices/:id" element={<TenantInvoiceDetail />} />
           <Route path="repairs" element={<TenantRepairs />} />
         </Route>
       </Route>

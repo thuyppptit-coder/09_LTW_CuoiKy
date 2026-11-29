@@ -9,10 +9,12 @@ const OwnerArea = () => (
         <nav className="mb-4 flex flex-wrap gap-1">
             <NavLink to="/owner" end className={subLink}>Tổng quan</NavLink>
             <NavLink to="/owner/repairs" className={subLink}>Sửa chữa</NavLink>
+            <NavLink to="/owner/buildings" className={subLink}>Dãy trọ</NavLink>
+            <NavLink to="/owner/rooms" className={subLink}>Phòng</NavLink>
+            <NavLink to="/owner/contracts" className={subLink}>Hợp đồng</NavLink>
+            <NavLink to="/owner/contacts" className={subLink}>Liên hệ</NavLink>
             <NavLink to="/owner/invoices" className={subLink}>Hóa đơn</NavLink>
-            {/* THÊM: nút Nhập chỉ số của C */}
             <NavLink to="/owner/readings" className={subLink}>Nhập chỉ số</NavLink>
-            {/* B thêm NavLink của mình vào đây */}
         </nav>
         <Outlet />
     </section>

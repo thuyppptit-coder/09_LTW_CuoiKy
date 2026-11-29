@@ -5,8 +5,15 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 import repairRoutes from "./routes/repairRoutes.js";
+import tenantRoutes from "./routes/tenantRoutes.js";
 import invoiceRoutes from "./routes/invoiceRoutes.js";
-import statsRoutes from "./routes/statsRoutes.js"; 
+import tenantInvoiceRoutes from "./routes/tenantInvoiceRoutes.js";
+import statsRoutes from "./routes/statsRoutes.js";
+import buildingRoutes from "./routes/buildingRoutes.js";
+import roomRoutes from "./routes/roomRoutes.js";
+import contractRoutes from "./routes/contractRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
+import userRoutes from "./routes/user.routes.js";
 
 dotenv.config();
 
@@ -21,9 +28,16 @@ app.get("/api/health", (req, res) => {
 });
 app.use("/api/auth", authRoutes);
 app.use("/api/repairs", repairRoutes);
-app.use("/api/invoices", invoiceRoutes);
-app.use("/api/stats", statsRoutes); 
+app.use("/api/tenant", tenantRoutes);
+app.use("/api/invoices", invoiceRoutes); // C (chủ trọ) đứng trước
+app.use("/api/invoices", tenantInvoiceRoutes); // A (người thuê: /mine, /:id) đứng sau
+app.use("/api/stats", statsRoutes);
 
+app.use("/api/buildings", buildingRoutes);
+app.use("/api/rooms", roomRoutes);
+app.use("/api/contracts", contractRoutes);
+app.use("/api/contacts", contactRoutes);
+app.use("/api/users", userRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
