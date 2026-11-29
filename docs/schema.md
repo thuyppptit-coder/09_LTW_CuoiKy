@@ -41,7 +41,7 @@ JWT payload chỉ chứa `{ id, role }`, có `expiresIn`. Không đưa email, pa
 - `roomId`: ObjectId (ref `Room`, required)
 - `title`: String, required
 - `description`: String
-- `image`: [String] (mảng đường dẫn ảnh upload, Multer)
+- `images`: [String] (mảng đường dẫn ảnh upload, Multer + Cloudinary)
 - `status`: `"new"` | `"in_progress"` | `"done"`, mặc định `"new"`
 
 Quy tắc: chỉ chuyển trạng thái theo chiều `new -> in_progress -> done`; chuyển sai thứ tự trả 400.
@@ -77,12 +77,12 @@ Quy tắc: chỉ chuyển trạng thái theo chiều `new -> in_progress -> done
 - **Index**: unique `(roomId)` với `partialFilterExpression: { status: "active" }`, đảm bảo mỗi phòng chỉ có 1 hợp đồng hiệu lực (chặn ngay ở DB, kể cả khi hai request đến cùng lúc). Server vẫn kiểm tra trước để trả 409 có thông báo rõ.
 
 **`Contact` (`contacts`)**: khách chưa đăng nhập để lại thông tin
-- `name`: String, required
+- `fullName`: String, required
 - `phone`: String, required
 - `email`: String
-- `message`: String
+- `message`: String, required
 - `roomId`: ObjectId (ref `Room`, tùy chọn, phòng khách quan tâm)
-- `isRead`: Boolean, mặc định `false`
+- `status`: `"Mới"` | `"Đã liên hệ"`, mặc định `"Mới"`
 
 ## 4. Hóa đơn & Thống kê (C)
 
@@ -137,24 +137,27 @@ Quy tắc: chỉ chuyển trạng thái theo chiều `new -> in_progress -> done
 | GET | `/api/rooms` (lọc `minPrice`, `maxPrice`, `minArea`, `maxArea`, `status`, `page`, `limit`) | Công khai (khách chỉ thấy phòng trống) | 200 |
 | GET | `/api/rooms/:id` | Công khai | 200, 404 |
 | POST/PUT/DELETE | `/api/rooms`, `/api/rooms/:id` | owner | 200, 201, 400, 401, 403, 404 |
-| GET/POST | `/api/contracts` | owner | 200, 201, 400, 401, 403, 409 |
+| GET | `/api/contracts` | owner, tenant (hợp đồng của mình) | 200, 401, 403 |
+| POST | `/api/contracts` | owner | 201, 400, 401, 403, 409 |
 | PATCH | `/api/contracts/:id/end` | owner | 200, 400, 401, 403, 404 |
 | POST | `/api/contacts` | Công khai | 201, 400 |
 | GET | `/api/contacts` | owner | 200, 401, 403 |
 | POST | `/api/repairs` | tenant | 201, 400, 401, 403 |
-| GET | `/api/repairs/my` | tenant | 200, 401, 403 |
+| GET | `/api/repairs/mine` | tenant | 200, 401, 403 |
 | GET | `/api/repairs` | owner | 200, 401, 403 |
 | PATCH | `/api/repairs/:id/status` | owner | 200, 400, 401, 403, 404 |
+| GET | `/api/tenant/overview` | tenant | 200, 401, 403 |
 | GET | `/api/invoices/mine` | tenant | 200, 401, 403 |
 | GET | `/api/invoices/:id` | owner, tenant (đúng phòng mình) | 200, 401, 403, 404 |
 | GET | `/api/invoices` (lọc `month`, `status`, `page`, `limit`) | owner | 200, 401, 403 |
-| POST | `/api/invoices` | owner | 201, 400, 401, 403, 409 |
-| POST | `/api/invoices/bulk` (nhập chỉ số hàng loạt) | owner | 201, 400, 401, 403, 409 |
+| POST | `/api/invoices` (tạo hóa đơn nháp; nhập hàng loạt gửi từng phòng) | owner | 201, 400, 401, 403, 409 |
+| PATCH | `/api/invoices/:id` (sửa chỉ số hóa đơn nháp) | owner | 200, 400, 401, 403, 404 |
 | PATCH | `/api/invoices/:id/issue` | owner | 200, 400, 401, 403, 404 |
 | PATCH | `/api/invoices/:id/pay` | owner | 200, 400, 401, 403, 404 |
 | GET | `/api/stats/summary` (số phòng theo trạng thái, số phòng nợ) | owner | 200, 401, 403 |
 | GET | `/api/stats/overdue` (danh sách phòng nợ tiền) | owner | 200, 401, 403 |
 | GET | `/api/stats/revenue?year=YYYY` | owner | 200, 400, 401, 403 |
+| GET | `/api/stats/latest-readings?month=YYYY-MM` | owner | 200, 401, 403 |
 
 Lỗi 500 do middleware xử lý lỗi tập trung trả về cho mọi API.
 
