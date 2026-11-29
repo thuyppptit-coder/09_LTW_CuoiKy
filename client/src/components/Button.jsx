@@ -1,14 +1,17 @@
 const styles = {
-    primary: "bg-blue-600 text-white hover:bg-blue-700",
-    secondary: "bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600",
-    danger: "bg-red-600 text-white hover:bg-red-700",
+    primary:
+        "bg-ink text-white hover:opacity-85 dark:bg-cream dark:text-ink dark:hover:opacity-90",
+    secondary:
+        "bg-transparent text-ink border border-ink/15 hover:bg-black/5 dark:text-slate-100 dark:border-white/15 dark:hover:bg-white/10",
+    danger:
+        "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600",
 };
 
 const Button = ({ children, variant = "primary", type = "button", disabled = false, className = "", ...rest }) => (
     <button
         type={type}
         disabled={disabled}
-        className={`rounded px-4 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}
+        className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-cream dark:focus-visible:ring-offset-slate-950 ${styles[variant] ?? styles.primary} ${className}`}
         {...rest}
     >
         {children}

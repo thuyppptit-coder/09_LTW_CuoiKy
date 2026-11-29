@@ -1,0 +1,163 @@
+const base = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.75",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+};
+
+export const HomeIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M3 10.5 12 3l9 7.5" />
+        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+        <path d="M9.5 21v-6h5v6" />
+    </svg>
+);
+
+export const DashboardIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <rect x="3" y="3" width="7" height="9" rx="1.5" />
+        <rect x="14" y="3" width="7" height="5" rx="1.5" />
+        <rect x="14" y="12" width="7" height="9" rx="1.5" />
+        <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </svg>
+);
+
+export const BuildingIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+        <path d="M16 10h4a1 1 0 0 1 1 1v10" />
+        <path d="M2 21h20" />
+        <path d="M8 7h2M12 7h2M8 11h2M12 11h2M8 15h2M12 15h2" />
+    </svg>
+);
+
+export const RoomIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
+        <path d="M3 21h18" />
+        <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" />
+    </svg>
+);
+
+export const ContractIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 13h6M9 17h4" />
+    </svg>
+);
+
+export const GaugeIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M12 14l4-4" />
+        <path d="M4.6 18a9 9 0 1 1 14.8 0" />
+        <circle cx="12" cy="14" r="1.5" />
+    </svg>
+);
+
+export const InvoiceIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+        <path d="M9 8h6M9 12h6M9 16h3" />
+    </svg>
+);
+
+export const RepairIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.8 5.8a1.5 1.5 0 0 0 2.1 2.1l5.8-5.8a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3Z" />
+    </svg>
+);
+
+export const ContactIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1Z" />
+        <path d="M8 10h8M8 13h5" />
+    </svg>
+);
+
+export const LoginIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+        <path d="M10 17l5-5-5-5" />
+        <path d="M15 12H3" />
+    </svg>
+);
+
+export const RegisterIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M3 20a6 6 0 0 1 12 0" />
+        <path d="M19 8v6M16 11h6" />
+    </svg>
+);
+
+export const SunIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+);
+
+export const MoonIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+    </svg>
+);
+
+export const LogoutIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="M16 17l5-5-5-5" />
+        <path d="M21 12H9" />
+    </svg>
+);
+
+export const MenuIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+);
+
+export const CloseIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+);
+
+export const ChevronLeftIcon = ({ className = "h-4 w-4" }) => (
+    <svg {...base} className={className}>
+        <path d="m15 18-6-6 6-6" />
+    </svg>
+);
+
+export const ChevronRightIcon = ({ className = "h-4 w-4" }) => (
+    <svg {...base} className={className}>
+        <path d="m9 18 6-6-6-6" />
+    </svg>
+);
+
+export const EmptyIcon = ({ className = "h-8 w-8" }) => (
+    <svg {...base} className={className}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M3 13h5l2 2h4l2-2h5" />
+    </svg>
+);
+
+export const WalletIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+        <path d="M16 12h5" />
+        <circle cx="16" cy="12" r="1" fill="currentColor" stroke="none" />
+    </svg>
+);
+
+export const AlertIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v4" />
+        <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none" />
+    </svg>
+);
