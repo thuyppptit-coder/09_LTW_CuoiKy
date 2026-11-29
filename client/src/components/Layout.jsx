@@ -121,6 +121,7 @@ const Layout = () => {
 
     const menuItems = user.role === "owner" ? OWNER_MENU : TENANT_MENU;
     const pageTitle = getPageTitle(pathname, user.role);
+    const isOwnerDashboard = pathname === "/owner";
 
     const renderSidebarBody = (onNavigate) => (
         <div className="flex h-full flex-col justify-between p-4">
@@ -183,7 +184,11 @@ const Layout = () => {
     );
 
     return (
-        <div className="flex min-h-screen overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100">
+        <div
+            className={`flex min-h-screen overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100 ${
+                isOwnerDashboard ? "desktop-fit:h-dvh desktop-fit:overflow-hidden" : ""
+            }`}
+        >
             <aside className="hidden w-60 shrink-0 bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
                 {renderSidebarBody(undefined)}
             </aside>
@@ -204,7 +209,11 @@ const Layout = () => {
                 </div>
             )}
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div
+                className={`flex min-w-0 flex-1 flex-col ${
+                    isOwnerDashboard ? "desktop-fit:min-h-0 desktop-fit:overflow-hidden" : ""
+                }`}
+            >
                 <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-black/5 bg-cream/90 px-4 py-2.5 backdrop-blur-xs lg:hidden dark:border-white/10 dark:bg-slate-950/90">
                     <button
                         type="button"
@@ -225,10 +234,31 @@ const Layout = () => {
                     </button>
                 </header>
 
-                <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-                    <div className="mb-6">
-                        <p className="text-sm opacity-70">Xin chào, {user.name}</p>
-                        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{pageTitle}</h1>
+                <main
+                    className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 ${
+                        isOwnerDashboard
+                            ? "desktop-fit:flex desktop-fit:min-h-0 desktop-fit:flex-col desktop-fit:overflow-hidden desktop-fit:py-4"
+                            : "lg:py-8"
+                    }`}
+                >
+                    <div
+                        className={
+                            isOwnerDashboard
+                                ? "mb-4 flex flex-wrap items-baseline justify-between gap-2 desktop-fit:mb-3 desktop-fit:h-9 desktop-fit:shrink-0 desktop-fit:items-center"
+                                : "mb-6"
+                        }
+                    >
+                        {isOwnerDashboard ? (
+                            <>
+                                <h1 className="text-xl font-bold tracking-tight">{pageTitle}</h1>
+                                <p className="text-sm opacity-70">Xin chào, {user.name}</p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="text-sm opacity-70">Xin chào, {user.name}</p>
+                                <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{pageTitle}</h1>
+                            </>
+                        )}
                     </div>
                     <Outlet />
                 </main>

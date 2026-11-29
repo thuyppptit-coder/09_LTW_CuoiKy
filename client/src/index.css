@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant desktop-fit (@media (min-width: 1024px) and (min-height: 760px));
 
 @theme {
     --color-cream: #f6f1e7;
