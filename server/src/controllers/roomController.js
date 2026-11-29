@@ -77,7 +77,16 @@ export const getRoomById = async (req, res, next) => {
 
 export const createRoom = async (req, res, next) => {
   try {
-    const room = await Room.create(req.body);
+    const { buildingId, name, price, area, description, images } = req.body;
+    const room = await Room.create({
+      buildingId,
+      name,
+      price,
+      area,
+      description,
+      images,
+      status: "available",
+    });
     res.status(201).json({ data: room });
   } catch (err) {
     next(err);
@@ -86,6 +95,11 @@ export const createRoom = async (req, res, next) => {
 
 export const updateRoom = async (req, res, next) => {
   try {
+    if (req.body.status === "occupied") {
+      return res
+        .status(400)
+        .json({ message: "Không thể tự đặt trạng thái đang thuê ngoài hợp đồng" });
+    }
     const room = await Room.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,

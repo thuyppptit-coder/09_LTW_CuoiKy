@@ -1,5 +1,6 @@
 import Contract from "../models/Contract.js";
 import Room from "../models/Room.js";
+import User from "../models/User.js";
 
 export const getContracts = async (req, res, next) => {
   try {
@@ -23,6 +24,13 @@ export const createContract = async (req, res, next) => {
       return res
         .status(400)
         .json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
+    }
+
+    const tenant = await User.findById(tenantId);
+    if (!tenant || tenant.role !== "tenant") {
+      return res
+        .status(400)
+        .json({ message: "Người thuê không hợp lệ, phải là tài khoản tenant" });
     }
 
     const room = await Room.findById(roomId);
