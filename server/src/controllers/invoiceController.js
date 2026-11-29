@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
 import Invoice from "../models/Invoice.js";
+import Room from "../models/Room.js";
+import Building from "../models/Building.js";
+import Contract from "../models/Contract.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { calcInvoice } from "../utils/calcInvoice.js";
@@ -9,7 +12,6 @@ const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const toNumber = (value) =>
     value === undefined || value === null || value === "" ? NaN : Number(value);
 
-// POST /api/invoices  (owner): tạo hóa đơn nháp, server tự tính tiền
 export const createInvoice = asyncHandler(async (req, res) => {
     const { roomId, month } = req.body;
 
@@ -18,10 +20,6 @@ export const createInvoice = asyncHandler(async (req, res) => {
     }
     if (!MONTH_REGEX.test(month || "")) {
         throw new AppError("Tháng phải có dạng YYYY-MM", 400);
-    }
-    const { Room, Building, Contract } = mongoose.models;
-    if (!Room || !Building || !Contract) {
-        throw new AppError("Chưa có model Room, Building hoặc Contract", 500);
     }
 
     const room = await Room.findById(roomId);
@@ -88,7 +86,6 @@ export const createInvoice = asyncHandler(async (req, res) => {
     res.status(201).json({ invoice });
 });
 
-// GET /api/invoices?month=2026-11&status=draft&page=1&limit=10  (owner)
 export const getInvoices = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
@@ -97,22 +94,62 @@ export const getInvoices = asyncHandler(async (req, res) => {
     if (req.query.month) filter.month = req.query.month;
     if (req.query.status) filter.status = req.query.status;
 
-    const query = Invoice.find(filter)
-        .sort({ month: -1, createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit);
-    if (mongoose.models.Room) query.populate("roomId");
-    if (mongoose.models.User) query.populate("tenantId", "name phone email");
-
     const [invoices, total] = await Promise.all([
-        query,
+        Invoice.find(filter)
+            .sort({ month: -1, createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate("roomId")
+            .populate("tenantId", "name phone email"),
         Invoice.countDocuments(filter),
     ]);
 
     res.json({ invoices, page, totalPages: Math.ceil(total / limit), total });
 });
 
-// PATCH /api/invoices/:id/issue  (owner): draft -> issued
+export const updateInvoice = asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        throw new AppError("id không hợp lệ", 400);
+    }
+
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+
+    if (invoice.status !== "draft") {
+        throw new AppError("Chỉ sửa được hóa đơn đang ở trạng thái nháp", 400);
+    }
+
+    const previous = await Invoice.findOne({
+        roomId: invoice.roomId,
+        month: { $lt: invoice.month },
+    }).sort({ month: -1 });
+
+    const electricOld = previous ? previous.electricNew : toNumber(req.body.electricOld ?? invoice.electricOld);
+    const waterOld = previous ? previous.waterNew : toNumber(req.body.waterOld ?? invoice.waterOld);
+    const electricNew = toNumber(req.body.electricNew ?? invoice.electricNew);
+    const waterNew = toNumber(req.body.waterNew ?? invoice.waterNew);
+
+    if ([electricOld, waterOld, electricNew, waterNew].some((v) => !Number.isFinite(v) || v < 0)) {
+        throw new AppError("Chỉ số điện nước phải là số không âm", 400);
+    }
+
+    const { electricFee, waterFee, total } = calcInvoice({
+        roomFee: invoice.roomFee,
+        serviceFee: invoice.serviceFee,
+        electricPrice: invoice.electricPrice,
+        waterPrice: invoice.waterPrice,
+        electricOld,
+        electricNew,
+        waterOld,
+        waterNew,
+    });
+
+    Object.assign(invoice, { electricOld, electricNew, waterOld, waterNew, electricFee, waterFee, total });
+    await invoice.save();
+
+    res.json({ invoice });
+});
+
 export const issueInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
         throw new AppError("id không hợp lệ", 400);
@@ -131,7 +168,6 @@ export const issueInvoice = asyncHandler(async (req, res) => {
     res.json({ invoice });
 });
 
-// PATCH /api/invoices/:id/pay  (owner): issued -> paid
 export const payInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
         throw new AppError("id không hợp lệ", 400);
