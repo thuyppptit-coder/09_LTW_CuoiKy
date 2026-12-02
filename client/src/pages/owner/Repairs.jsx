@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import api from "../../services/api";
 import useFetch from "../../hooks/useFetch";
+import { notifyOwnerCountsChanged } from "../../hooks/useOwnerNotifications";
 import Button from "../../components/Button";
 import Badge from "../../components/Badge";
 import Modal from "../../components/Modal";
@@ -41,6 +42,7 @@ const Repairs = () => {
             });
             setConfirming(null);
             refetch();
+            notifyOwnerCountsChanged();
         } catch (err) {
             setActionError(err.message);
             setConfirming(null);

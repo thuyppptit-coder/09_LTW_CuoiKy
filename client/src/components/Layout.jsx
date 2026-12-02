@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import useOwnerNotifications from "../hooks/useOwnerNotifications";
 import Button from "./Button";
 import {
     HomeIcon,
@@ -29,8 +30,8 @@ const OWNER_MENU = [
     { to: "/owner/contracts", label: "Hợp đồng", icon: ContractIcon },
     { to: "/owner/readings", label: "Nhập chỉ số", icon: GaugeIcon },
     { to: "/owner/invoices", label: "Hóa đơn", icon: InvoiceIcon },
-    { to: "/owner/repairs", label: "Sửa chữa", icon: RepairIcon },
-    { to: "/owner/contacts", label: "Liên hệ", icon: ContactIcon },
+    { to: "/owner/repairs", label: "Sửa chữa", icon: RepairIcon, badgeKey: "repairs" },
+    { to: "/owner/contacts", label: "Liên hệ", icon: ContactIcon, badgeKey: "contacts" },
 ];
 
 const TENANT_MENU = [
@@ -67,6 +68,8 @@ const Layout = () => {
     const { theme, toggleTheme } = useTheme();
     const { pathname } = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
+    const ownerCounts = useOwnerNotifications(user?.role === "owner", pathname);
+    const totalOwnerAlerts = ownerCounts.repairs + ownerCounts.contacts;
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -146,18 +149,29 @@ const Layout = () => {
                 </div>
 
                 <nav aria-label="Menu điều hướng" className="space-y-1">
-                    {menuItems.map(({ to, label, icon: Icon, end }) => (
-                        <NavLink
-                            key={to}
-                            to={to}
-                            end={end}
-                            onClick={onNavigate}
-                            className={sidebarLinkClass}
-                        >
-                            <Icon className="h-5 w-5 shrink-0" />
-                            <span>{label}</span>
-                        </NavLink>
-                    ))}
+                    {menuItems.map(({ to, label, icon: Icon, end, badgeKey }) => {
+                        const badgeCount = badgeKey ? ownerCounts[badgeKey] : 0;
+                        return (
+                            <NavLink
+                                key={to}
+                                to={to}
+                                end={end}
+                                onClick={onNavigate}
+                                className={sidebarLinkClass}
+                            >
+                                <Icon className="h-5 w-5 shrink-0" />
+                                <span className="flex-1 truncate">{label}</span>
+                                {badgeCount > 0 && (
+                                    <span
+                                        aria-label={`${badgeCount} mới`}
+                                        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-none text-white tabular-nums"
+                                    >
+                                        {badgeCount > 99 ? "99+" : badgeCount}
+                                    </span>
+                                )}
+                            </NavLink>
+                        );
+                    })}
                 </nav>
             </div>
 
@@ -219,9 +233,15 @@ const Layout = () => {
                         type="button"
                         onClick={() => setMenuOpen(true)}
                         aria-label="Mở menu"
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/10"
+                        className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/10"
                     >
                         <MenuIcon className="h-5 w-5" />
+                        {totalOwnerAlerts > 0 && (
+                            <span
+                                aria-label={`${totalOwnerAlerts} thông báo mới`}
+                                className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-cream dark:ring-slate-950"
+                            />
+                        )}
                     </button>
                     <span className="truncate text-base font-bold tracking-tight">Quản lý nhà trọ</span>
                     <button
