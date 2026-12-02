@@ -28,6 +28,11 @@
         background-color: #020617;
         color: #f1f5f9;
     }
+
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
 }
 
 /* In hóa đơn: chỉ in phần .print-area, ẩn menu, nút và nền modal */
