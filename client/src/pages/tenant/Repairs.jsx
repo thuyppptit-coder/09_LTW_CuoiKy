@@ -4,6 +4,7 @@ import useFetch from "../../hooks/useFetch";
 import InputField from "../../components/InputField";
 import Button from "../../components/Button";
 import Badge from "../../components/Badge";
+import Modal from "../../components/Modal";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { RepairIcon } from "../../components/Icons";
@@ -31,6 +32,9 @@ const Repairs = () => {
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [cancelling, setCancelling] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -60,6 +64,22 @@ const Repairs = () => {
             setServerError(err.message);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleCancelConfirm = async () => {
+        if (!cancelling) return;
+        setDeleting(true);
+        setDeleteError("");
+        try {
+            await api(`/repairs/${cancelling._id}`, { method: "DELETE" });
+            setCancelling(null);
+            refetch();
+        } catch (err) {
+            setDeleteError(err.message);
+            setCancelling(null);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -118,6 +138,11 @@ const Repairs = () => {
 
             <section className="rounded-3xl bg-cream-card p-6 lg:col-span-3 dark:bg-slate-900">
                 <h2 className="mb-4 text-xl font-bold tracking-tight">Yêu cầu của tôi</h2>
+                {deleteError && (
+                    <p className="mb-4 rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
+                        {deleteError}
+                    </p>
+                )}
                 {loading ? (
                     <Spinner />
                 ) : repairs.length === 0 ? (
@@ -146,14 +171,46 @@ const Repairs = () => {
                                         ))}
                                     </div>
                                 )}
-                                <p className="mt-3 text-xs opacity-60 tabular-nums">
-                                    {new Date(r.createdAt).toLocaleString("vi-VN")}
-                                </p>
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs opacity-60 tabular-nums">
+                                        {new Date(r.createdAt).toLocaleString("vi-VN")}
+                                    </p>
+                                    {r.status === "new" && (
+                                        <Button
+                                            variant="danger"
+                                            onClick={() => {
+                                                setDeleteError("");
+                                                setCancelling(r);
+                                            }}
+                                            className="min-h-8 px-3.5 py-1.5 text-xs"
+                                        >
+                                            Hủy yêu cầu
+                                        </Button>
+                                    )}
+                                </div>
                             </li>
                         ))}
                     </ul>
                 )}
             </section>
+
+            <Modal
+                open={!!cancelling}
+                title="Xác nhận hủy yêu cầu"
+                onClose={() => !deleting && setCancelling(null)}
+            >
+                <p className="mb-5 text-sm leading-relaxed">
+                    Bạn có chắc muốn hủy yêu cầu <strong>"{cancelling?.title}"</strong> không? Thao tác này không thể hoàn tác.
+                </p>
+                <div className="flex justify-end gap-2">
+                    <Button variant="secondary" disabled={deleting} onClick={() => setCancelling(null)}>
+                        Đóng
+                    </Button>
+                    <Button variant="danger" disabled={deleting} onClick={handleCancelConfirm}>
+                        {deleting ? "Đang hủy..." : "Hủy yêu cầu"}
+                    </Button>
+                </div>
+            </Modal>
         </div>
     );
 };
