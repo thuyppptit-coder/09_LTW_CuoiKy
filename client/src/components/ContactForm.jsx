@@ -3,10 +3,13 @@ import api from "../services/api";
 import InputField from "./InputField";
 import Button from "./Button";
 
-const validate = ({ fullName, phone, message }) => {
+const validate = ({ fullName, phone, email, message }) => {
     const errors = {};
     if (!fullName.trim()) errors.fullName = "Vui lòng nhập họ tên";
-    if (!/^0\d{9}$/.test(phone)) errors.phone = "Số điện thoại gồm 10 số, bắt đầu bằng 0";
+    if (!/^0\d{9}$/.test(phone) || /^(\d)\1{9}$/.test(phone)) {
+        errors.phone = "Số điện thoại gồm 10 số, bắt đầu bằng 0 và không được lặp cùng một số";
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Email không đúng định dạng";
     if (!message.trim()) errors.message = "Vui lòng nhập nội dung";
     return errors;
 };
@@ -22,6 +25,7 @@ const ContactForm = ({ roomId = null }) => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         setForm((prev) => ({ ...prev, [name]: value }));
+        setErrors((prev) => ({ ...prev, [name]: undefined }));
     };
 
     const handleSubmit = async (e) => {
@@ -47,7 +51,7 @@ const ContactForm = ({ roomId = null }) => {
         <form onSubmit={handleSubmit} noValidate className="w-full">
             <InputField label="Họ tên" name="fullName" value={form.fullName} onChange={handleChange} error={errors.fullName} />
             <InputField label="Số điện thoại" name="phone" value={form.phone} onChange={handleChange} error={errors.phone} />
-            <InputField label="Email (không bắt buộc)" name="email" type="email" value={form.email} onChange={handleChange} />
+            <InputField label="Email (không bắt buộc)" name="email" type="email" value={form.email} onChange={handleChange} error={errors.email} />
             <div className="mb-4">
                 <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-ink/80 dark:text-slate-200">
                     Nội dung
