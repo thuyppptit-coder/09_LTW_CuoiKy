@@ -1,11 +1,116 @@
+import mongoose from "mongoose";
+import Building from "../models/Building.js";
 import Contract from "../models/Contract.js";
+import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_STATUSES = ["active", "expired", "ended"];
+const OPEN_INVOICE_STATUSES = ["draft", "issued"];
+
+const checkContractOwner = async (contract, ownerId) => {
+  const roomId = contract.roomId?._id ?? contract.roomId;
+  const room = await Room.findById(roomId).select("buildingId");
+  if (!room) return "Phòng của hợp đồng không còn tồn tại";
+  return await Building.exists({ _id: room.buildingId, ownerId })
+    ? ""
+    : "Bạn không có quyền quản lý hợp đồng này";
+};
+
+export const parseIsoDate = (value) => {
+  if (typeof value !== "string" || !DATE_PATTERN.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+};
+
+const addMonths = (date, months) => {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + months;
+  const day = date.getUTCDate();
+  const firstOfTargetMonth = new Date(Date.UTC(year, month, 1));
+  const lastDay = new Date(
+    Date.UTC(firstOfTargetMonth.getUTCFullYear(), firstOfTargetMonth.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  firstOfTargetMonth.setUTCDate(Math.min(day, lastDay));
+  return firstOfTargetMonth;
+};
+
+const updateRoomAvailability = async (roomId) => {
+  const today = new Date();
+  const startOfToday = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const currentContract = await Contract.exists({
+    roomId,
+    status: "active",
+    startDate: { $lte: new Date() },
+    endDate: { $gte: startOfToday },
+  });
+  if (currentContract) {
+    await Room.findByIdAndUpdate(roomId, { status: "occupied" });
+    return;
+  }
+  await Room.updateOne({ _id: roomId, status: "occupied" }, { status: "available" });
+};
+
+export const expirePastContracts = async () => {
+  const now = new Date();
+  const startOfToday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const [expiredContracts, currentContracts] = await Promise.all([
+    Contract.find({ status: "active", endDate: { $lt: startOfToday } }).select("roomId"),
+    Contract.find({
+      status: "active",
+      startDate: { $lte: now },
+      endDate: { $gte: startOfToday },
+    }).select("roomId"),
+  ]);
+  if (expiredContracts.length > 0) {
+    await Contract.updateMany(
+      { _id: { $in: expiredContracts.map((contract) => contract._id) }, status: "active" },
+      { $set: { status: "expired" } }
+    );
+  }
+  const roomIds = [...new Set(
+    [...expiredContracts, ...currentContracts].map((contract) => String(contract.roomId))
+  )];
+  for (const roomId of roomIds) {
+    await updateRoomAvailability(roomId);
+  }
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const getContracts = async (req, res, next) => {
   try {
-    const filter = req.user.role === "tenant" ? { tenantId: req.user.id } : {};
-    const contracts = await Contract.find(filter)
+    await expirePastContracts();
+    const filters = [];
+    if (req.user.role === "tenant") filters.push({ tenantId: req.user._id });
+    else {
+      const buildingIds = await Building.find({ ownerId: req.user._id }).distinct("_id");
+      const roomIds = await Room.find({ buildingId: { $in: buildingIds } }).distinct("_id");
+      filters.push({ roomId: { $in: roomIds } });
+    }
+    if (req.query.status && !VALID_STATUSES.includes(req.query.status)) {
+      return res.status(400).json({ message: "Trạng thái hợp đồng không hợp lệ" });
+    }
+    if (req.query.status) filters.push({ status: req.query.status });
+    if (req.query.q?.trim()) {
+      const regex = new RegExp(escapeRegex(req.query.q.trim()), "i");
+      const [roomIds, tenantIds] = await Promise.all([
+        Room.find({ name: regex }).distinct("_id"),
+        User.find({ name: regex }).distinct("_id"),
+      ]);
+      filters.push({ $or: [{ roomId: { $in: roomIds } }, { tenantId: { $in: tenantIds } }] });
+    }
+
+    const contracts = await Contract.find(filters.length ? { $and: filters } : {})
       .populate("roomId", "name price deposit area status buildingId")
       .populate("tenantId", "name email phone")
       .sort({ createdAt: -1 });

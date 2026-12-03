@@ -6,6 +6,7 @@ import ContactForm from "../components/ContactForm";
 import Spinner from "../components/Spinner";
 import { ChevronLeftIcon } from "../components/Icons";
 import { formatMoney } from "../utils/format";
+import ImageGallery from "../components/ImageGallery";
 
 const STATUS = {
     available: ["Trống", "green"],
@@ -48,7 +49,7 @@ const RoomDetail = () => {
         <div className="space-y-6">
             <div>
                 <Link
-                    to={user?.role === "owner" ? "/owner/rooms" : "/"}
+                    to={user?.role === "owner" ? "/owner/buildings" : "/rooms"}
                     className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-4 py-2 text-sm font-medium transition-colors hover:opacity-80 dark:bg-slate-900"
                 >
                     <ChevronLeftIcon className="h-4 w-4" />
@@ -58,6 +59,16 @@ const RoomDetail = () => {
 
             <div className={showContact ? "grid gap-6 lg:grid-cols-5 lg:items-start" : "max-w-3xl space-y-6"}>
                 <div className={showContact ? "space-y-6 lg:col-span-3" : "space-y-6"}>
+                    <section className="rounded-3xl bg-cream-card p-4 dark:bg-slate-900">
+                        <ImageGallery images={room.images} alt={`Ảnh phòng ${room.name}`} />
+                    </section>
+                    {room.buildingId?.images?.length > 0 && (
+                        <section className="rounded-3xl bg-cream-card p-4 dark:bg-slate-900">
+                            <h2 className="mb-3 text-lg font-bold">Ảnh dãy trọ</h2>
+                            <ImageGallery images={room.buildingId.images} alt={`Ảnh ${room.buildingId.name}`} />
+                        </section>
+                    )}
+
                     <section className="rounded-3xl bg-pastel-pink p-6 text-ink dark:bg-pink-300/70 dark:text-ink">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h1 className="text-3xl font-bold tracking-tight">Phòng {room.name}</h1>
@@ -98,6 +109,13 @@ const RoomDetail = () => {
                     <section className="rounded-3xl bg-cream-card p-6 lg:col-span-2 dark:bg-slate-900">
                         <h2 className="mb-1 text-xl font-bold tracking-tight">Quan tâm phòng này?</h2>
                         <p className="mb-5 text-sm opacity-70">Để lại liên hệ để chủ trọ tư vấn chi tiết.</p>
+                        {(room.buildingId?.ownerId?.phone || room.buildingId?.ownerId?.email) && (
+                            <div className="mb-5 space-y-1 rounded-2xl bg-cream/80 p-4 text-sm dark:bg-slate-950/60">
+                                <p className="font-semibold">{room.buildingId.ownerId.name}</p>
+                                {room.buildingId.ownerId.phone && <p><a className="underline" href={`tel:${room.buildingId.ownerId.phone}`}>{room.buildingId.ownerId.phone}</a></p>}
+                                {room.buildingId.ownerId.email && <p><a className="underline" href={`mailto:${room.buildingId.ownerId.email}`}>{room.buildingId.ownerId.email}</a></p>}
+                            </div>
+                        )}
                         <ContactForm roomId={room._id} />
                     </section>
                 )}

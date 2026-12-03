@@ -1,7 +1,8 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
+import GuestRoomsPage from "./pages/GuestRoomsPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import OwnerArea from "./pages/OwnerArea";
@@ -28,6 +29,7 @@ const App = () => (
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
+      <Route path="rooms" element={<GuestRoomsPage />} />
       <Route path="rooms/:id" element={<RoomDetail />} />
 
       {/* Chỉ chủ trọ */}
