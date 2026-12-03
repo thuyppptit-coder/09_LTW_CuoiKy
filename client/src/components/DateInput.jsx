@@ -1,57 +1,79 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from "react";
+import { formatDate } from "../utils/format";
 
-// "2026-06-30" -> "30/06/2026"
-export const formatDate = (iso) => {
-  if (!iso) return '';
-  const [y, m, d] = String(iso).slice(0, 10).split('-');
-  return `${d}/${m}/${y}`;
-};
-
-// "30/06/2026" -> "2026-06-30" (null nếu không phải ngày có thật)
 const toIso = (text) => {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
-  if (!match) return null;
-  const [, d, m, y] = match;
-  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-  const valid =
-    date.getUTCFullYear() === Number(y) &&
-    date.getUTCMonth() === Number(m) - 1 &&
-    date.getUTCDate() === Number(d);
-  return valid ? `${y}-${m}-${d}` : null;
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+    if (!match) return null;
+    const [, dayText, monthText, yearText] = match;
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const valid =
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+    return valid ? `${yearText}-${monthText}-${dayText}` : null;
 };
 
-// Tự chèn dấu "/" khi gõ: 30062026 -> 30/06/2026
 const mask = (raw) => {
-  const digits = raw.replace(/\D/g, '').slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    const digits = raw.replace(/\D/g, "").slice(0, 8);
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 };
 
-export default function DateInput({ id, value, onChange, className }) {
-  const [text, setText] = useState(formatDate(value));
+export default function DateInput({ id, value, onChange, className = "", "aria-invalid": ariaInvalid }) {
+    const [text, setText] = useState(formatDate(value));
+    const nativeInputRef = useRef(null);
 
-  // Đồng bộ khi form bị reset từ bên ngoài
-  useEffect(() => {
-    if (value !== toIso(text)) setText(formatDate(value));
-  }, [value]);
+    const handleTextChange = (event) => {
+        const next = mask(event.target.value);
+        setText(next);
+        const isoDate = toIso(next);
+        onChange(isoDate || next);
+    };
 
-  const handleChange = (e) => {
-    const next = mask(e.target.value);
-    setText(next);
-    onChange(toIso(next) || '');
-  };
+    const openCalendar = () => {
+        const input = nativeInputRef.current;
+        if (!input) return;
+        if (typeof input.showPicker === "function") input.showPicker();
+        else input.click();
+    };
 
-  return (
-    <input
-      id={id}
-      type="text"
-      inputMode="numeric"
-      placeholder="dd/mm/yyyy"
-      maxLength={10}
-      className={className}
-      value={text}
-      onChange={handleChange}
-    />
-  );
+    return (
+        <div className="relative flex gap-2">
+            <input
+                id={id}
+                type="text"
+                inputMode="numeric"
+                placeholder="dd/mm/yyyy"
+                maxLength={10}
+                className={`min-w-0 flex-1 ${className}`}
+                value={text}
+                onChange={handleTextChange}
+                aria-invalid={ariaInvalid}
+            />
+            <button
+                type="button"
+                onClick={openCalendar}
+                aria-label="Mở lịch chọn ngày"
+                className="min-h-10 shrink-0 rounded border border-gray-300 px-3 text-sm dark:border-gray-600 dark:bg-gray-800"
+            >
+                Lịch
+            </button>
+            <input
+                ref={nativeInputRef}
+                type="date"
+                value={toIso(value) || ""}
+                onChange={(event) => {
+                    setText(formatDate(event.target.value));
+                    onChange(event.target.value);
+                }}
+                aria-hidden="true"
+                tabIndex={-1}
+                className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+            />
+        </div>
+    );
 }

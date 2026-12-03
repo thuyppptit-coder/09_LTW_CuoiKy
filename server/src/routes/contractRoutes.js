@@ -3,6 +3,8 @@ import {
   getContracts,
   createContract,
   endContract,
+  getContractSettlement,
+  updateContractRent,
 } from "../controllers/contractController.js";
 import { protect, authorize } from "../middleware/auth.js";
 
@@ -11,6 +13,8 @@ const router = Router();
 router.use(protect);
 router.get("/", authorize("owner", "tenant"), getContracts);
 router.post("/", authorize("owner"), createContract);
+router.get("/:id/settlement", authorize("owner"), getContractSettlement);
+router.patch("/:id/rent", authorize("owner"), updateContractRent);
 router.patch("/:id/end", authorize("owner"), endContract);
 
 export default router;

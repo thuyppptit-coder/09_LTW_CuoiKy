@@ -120,41 +120,85 @@ export const getContracts = async (req, res, next) => {
   }
 };
 
+export const getContractSettlement = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã hợp đồng không hợp lệ" });
+    }
+    const contract = await Contract.findById(req.params.id).populate("roomId", "name");
+    if (!contract) return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    const ownerError = await checkContractOwner(contract, req.user._id);
+    if (ownerError) return res.status(403).json({ message: ownerError });
+    const invoices = await Invoice.find({
+      contractId: contract._id,
+      status: { $in: OPEN_INVOICE_STATUSES },
+    })
+      .select("month status total")
+      .sort({ month: 1 });
+    res.json({
+      data: {
+        contract,
+        invoices,
+        deposit: contract.deposit ?? 0,
+        depositRefund: (contract.deposit ?? 0) - (contract.depositDeduction || 0),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const createContract = async (req, res, next) => {
   try {
-    const { roomId, tenantId, startDate, endDate, rent, deposit } = req.body;
+    const { roomId, tenantId } = req.body;
+    const startDate = parseIsoDate(req.body.startDate);
+    const endDate = parseIsoDate(req.body.endDate);
+    if (!startDate || !endDate) {
+      return res.status(400).json({ message: "Ngày hợp đồng không hợp lệ, vui lòng nhập dd/mm/yyyy" });
+    }
+    if (endDate <= startDate) {
+      return res.status(400).json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
+    }
 
-    // Ngày kết thúc phải sau ngày bắt đầu
-    if (!startDate || !endDate || new Date(endDate) <= new Date(startDate)) {
-      return res
-        .status(400)
-        .json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
+    const today = new Date();
+    const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    const latestStartDate = addMonths(todayUtc, 12);
+    if (startDate > latestStartDate) {
+      return res.status(400).json({ message: "Ngày bắt đầu không được cách hôm nay quá 1 năm" });
+    }
+    if (endDate < addMonths(startDate, 1)) {
+      return res.status(400).json({ message: "Thời hạn hợp đồng tối thiểu là 1 tháng" });
+    }
+    if (endDate > addMonths(startDate, 60)) {
+      return res.status(400).json({ message: "Thời hạn hợp đồng tối đa là 5 năm" });
+    }
+    if (!mongoose.isValidObjectId(roomId) || !mongoose.isValidObjectId(tenantId)) {
+      return res.status(400).json({ message: "Phòng hoặc người thuê không hợp lệ" });
     }
 
     const tenant = await User.findById(tenantId);
     if (!tenant || tenant.role !== "tenant") {
-      return res
-        .status(400)
-        .json({ message: "Người thuê không hợp lệ, phải là tài khoản tenant" });
+      return res.status(400).json({ message: "Người thuê không hợp lệ, phải là tài khoản người thuê" });
     }
-
     const room = await Room.findById(roomId);
-    if (!room) {
-      return res.status(404).json({ message: "Không tìm thấy phòng" });
+    if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
+    if (!(await Building.exists({ _id: room.buildingId, ownerId: req.user._id }))) {
+      return res.status(403).json({ message: "Bạn không có quyền tạo hợp đồng cho phòng này" });
     }
-
-    // Phòng đang bảo trì thì không cho tạo hợp đồng
     if (room.status === "maintenance") {
-      return res
-        .status(400)
-        .json({ message: "Phòng đang bảo trì, không thể tạo hợp đồng" });
+      return res.status(400).json({ message: "Phòng đang bảo trì, không thể tạo hợp đồng" });
     }
 
-    // Phòng đã có hợp đồng hiệu lực
-    const activeContract = await Contract.findOne({ roomId, status: "active" });
-    if (activeContract || room.status === "occupied") {
+    await expirePastContracts();
+    const overlappingContract = await Contract.findOne({
+      roomId,
+      status: "active",
+      startDate: { $lte: endDate },
+      endDate: { $gte: startDate },
+    });
+    if (overlappingContract) {
       return res.status(409).json({
-        message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
+        message: "Thời gian hợp đồng bị chồng với hợp đồng khác của phòng này",
       });
     }
 
@@ -163,48 +207,97 @@ export const createContract = async (req, res, next) => {
       tenantId,
       startDate,
       endDate,
-      rent: rent !== "" && rent !== undefined && rent !== null ? Number(rent) : room.price,
-      deposit:
-        deposit !== "" && deposit !== undefined && deposit !== null
-          ? Number(deposit)
-          : room.deposit ?? 0,
+      rent: room.price,
+      deposit: room.deposit ?? 0,
       status: "active",
     });
-
-    room.status = "occupied";
-    await room.save();
-
+    await updateRoomAvailability(roomId);
     res.status(201).json({ data: contract });
   } catch (err) {
-    // Lỗi trùng unique index (2 request tạo cùng lúc)
-    if (err.code === 11000) {
+    next(err);
+  }
+};
+
+export const updateContractRent = async (req, res, next) => {
+  try {
+    const rent = Number(req.body.rent);
+    if (!Number.isFinite(rent) || rent <= 0) {
+      return res.status(400).json({ message: "Giá thuê mới phải lớn hơn 0" });
+    }
+    const contract = await Contract.findById(req.params.id).populate("roomId", "price");
+    if (!contract) return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    const ownerError = await checkContractOwner(contract, req.user._id);
+    if (ownerError) return res.status(403).json({ message: ownerError });
+    if (contract.status !== "active") {
+      return res.status(400).json({ message: "Chỉ sửa giá được cho hợp đồng đang hiệu lực" });
+    }
+
+    const roomPrice = contract.roomId?.price ?? 0;
+    const deviation = roomPrice > 0
+      ? Math.abs(rent - roomPrice) / roomPrice
+      : rent > 0 ? 1 : 0;
+    if (deviation > 0.2 && req.body.confirmPriceDeviation !== true) {
       return res.status(409).json({
-        message: "Phòng đang có hợp đồng hiệu lực, không thể tạo hợp đồng mới",
+        message: "Giá thuê lệch quá 20% so với giá phòng. Vui lòng xác nhận lại",
+        confirmationRequired: true,
       });
     }
+
+    const now = new Date();
+    const nextMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1));
+    contract.nextRent = rent;
+    contract.nextRentFrom = `${nextMonth.getUTCFullYear()}-${String(nextMonth.getUTCMonth() + 1).padStart(2, "0")}`;
+    await contract.save();
+    res.json({ message: "Đã lên lịch sửa giá thuê", data: contract });
+  } catch (err) {
     next(err);
   }
 };
 
 export const endContract = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã hợp đồng không hợp lệ" });
+    }
     const contract = await Contract.findById(req.params.id);
-    if (!contract) {
-      return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    if (!contract) return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    const ownerError = await checkContractOwner(contract, req.user._id);
+    if (ownerError) return res.status(403).json({ message: ownerError });
+    if (contract.status !== "active") {
+      return res.status(400).json({ message: "Hợp đồng không còn hiệu lực để kết thúc" });
     }
 
-    // Chặn kết thúc lại hợp đồng đã kết thúc
-    if (contract.status === "ended") {
-      return res.status(400).json({ message: "Hợp đồng đã kết thúc trước đó" });
+    const outstandingInvoices = await Invoice.find({
+      contractId: contract._id,
+      status: { $in: OPEN_INVOICE_STATUSES },
+    }).select("month status total");
+    if (outstandingInvoices.length > 0 && req.body.confirmOutstanding !== true) {
+      return res.status(409).json({
+        message: "Hợp đồng còn hóa đơn nháp hoặc chưa thu; cần xác nhận rõ trước khi kết thúc",
+      });
+    }
+
+    const deduction = req.body.depositDeduction === undefined || req.body.depositDeduction === ""
+      ? 0
+      : Number(req.body.depositDeduction);
+    const deposit = contract.deposit ?? 0;
+    if (!Number.isFinite(deduction) || deduction < 0 || deduction > deposit) {
+      return res.status(400).json({ message: "Khoản khấu trừ phải từ 0 đến bằng tiền cọc" });
     }
 
     contract.status = "ended";
-    contract.endedAt = new Date(); // không ghi đè endDate
+    contract.endedAt = new Date();
+    contract.depositDeduction = deduction;
+    contract.depositNote = String(req.body.depositNote || "").trim();
+    contract.depositRefund = deposit - deduction;
     await contract.save();
+    await updateRoomAvailability(contract.roomId);
 
-    await Room.findByIdAndUpdate(contract.roomId, { status: "available" });
-
-    res.json({ message: "Đã kết thúc hợp đồng", data: contract });
+    res.json({
+      message: "Đã kết thúc hợp đồng và lưu quyết toán tiền cọc",
+      data: contract,
+      outstandingInvoices,
+    });
   } catch (err) {
     next(err);
   }
