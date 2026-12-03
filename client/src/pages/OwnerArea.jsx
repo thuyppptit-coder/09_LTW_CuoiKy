@@ -1,19 +1,7 @@
-import { NavLink, Outlet } from "react-router-dom";
-
-const subLink = ({ isActive }) =>
-    `px-3 py-1 rounded ${isActive ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-700"}`;
+import { Outlet } from "react-router-dom";
 
 const OwnerArea = () => (
-    <section>
-        <h2 className="mb-4 text-2xl font-bold">Khu vực chủ trọ</h2>
-        <nav className="mb-4 flex flex-wrap gap-1">
-            <NavLink to="/owner" end className={subLink}>Tổng quan</NavLink>
-            <NavLink to="/owner/repairs" className={subLink}>Sửa chữa</NavLink>
-            <NavLink to="/owner/buildings" className={subLink}>Dãy trọ</NavLink>
-<NavLink to="/owner/rooms" className={subLink}>Phòng</NavLink>
-<NavLink to="/owner/contracts" className={subLink}>Hợp đồng</NavLink>
-<NavLink to="/owner/contacts" className={subLink}>Liên hệ</NavLink>
-        </nav>
+    <section className="desktop-fit:flex desktop-fit:min-h-0 desktop-fit:flex-1 desktop-fit:flex-col">
         <Outlet />
     </section>
 );

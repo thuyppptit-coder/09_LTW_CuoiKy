@@ -1,0 +1,125 @@
+import { useParams, Link } from "react-router-dom";
+import useFetch from "../../hooks/useFetch";
+import Badge from "../../components/Badge";
+import Spinner from "../../components/Spinner";
+import { ChevronLeftIcon } from "../../components/Icons";
+import { formatMoney, formatMonth, formatDate } from "../../utils/format";
+import { INVOICE_LABELS, INVOICE_COLORS } from "../../utils/tenantInvoiceStatus";
+
+const InvoiceDetail = () => {
+    const { id } = useParams();
+    const { data, loading, error } = useFetch(`/invoices/${id}`);
+
+    if (loading) return <Spinner />;
+    if (error) {
+        return (
+            <div className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
+                <p className="mb-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>
+                <Link
+                    to="/tenant/invoices"
+                    className="inline-flex min-h-10 items-center rounded-full bg-ink px-5 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                >
+                    Quay lại danh sách
+                </Link>
+            </div>
+        );
+    }
+
+    const inv = data?.invoice;
+    if (!inv) return null;
+    const electricUsed = inv.electricNew - inv.electricOld;
+    const waterUsed = inv.waterNew - inv.waterOld;
+
+    const lines = [
+        { name: "Tiền phòng", detail: "", amount: inv.roomFee },
+        {
+            name: "Tiền điện",
+            detail: `${inv.electricOld} → ${inv.electricNew} (${electricUsed} số × ${formatMoney(inv.electricPrice)})`,
+            amount: inv.electricFee,
+        },
+        {
+            name: "Tiền nước",
+            detail: `${inv.waterOld} → ${inv.waterNew} (${waterUsed} số × ${formatMoney(inv.waterPrice)})`,
+            amount: inv.waterFee,
+        },
+        { name: "Phí dịch vụ", detail: "", amount: inv.serviceFee },
+    ];
+
+    return (
+        <div className="max-w-2xl space-y-5">
+            <div>
+                <Link
+                    to="/tenant/invoices"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-4 py-2 text-sm font-medium transition-colors hover:opacity-80 dark:bg-slate-900"
+                >
+                    <ChevronLeftIcon className="h-4 w-4" />
+                    <span>Danh sách hóa đơn</span>
+                </Link>
+            </div>
+
+            <article className="overflow-hidden rounded-3xl bg-cream-card dark:bg-slate-900">
+                <header className="bg-pastel-blue p-6 text-ink dark:bg-blue-300/60 dark:text-ink">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Biên nhận hóa đơn</p>
+                            <h2 className="mt-1 text-2xl font-bold tracking-tight">
+                                Hóa đơn {formatMonth(inv.month)}
+                            </h2>
+                            <p className="mt-0.5 text-sm opacity-80">Phòng {inv.roomId?.name}</p>
+                        </div>
+                        <Badge color={INVOICE_COLORS[inv.status]}>{INVOICE_LABELS[inv.status]}</Badge>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-black/10 pt-4">
+                        <span className="text-sm font-medium opacity-75">Tổng thanh toán</span>
+                        <span className="text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                            {formatMoney(inv.total)}
+                        </span>
+                    </div>
+                </header>
+
+                <div className="p-6">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <caption className="sr-only">Chi tiết các khoản trong hóa đơn</caption>
+                            <thead>
+                                <tr className="border-b border-black/10 text-xs uppercase tracking-wide opacity-60 dark:border-white/10">
+                                    <th className="pb-3 pr-3 font-medium">Khoản</th>
+                                    <th className="px-3 pb-3 font-medium">Cách tính</th>
+                                    <th className="pb-3 pl-3 text-right font-medium">Thành tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-black/10 dark:divide-white/10">
+                                {lines.map((line) => (
+                                    <tr key={line.name}>
+                                        <td className="whitespace-nowrap py-3.5 pr-3 font-medium">{line.name}</td>
+                                        <td className="px-3 py-3.5 text-xs opacity-70 tabular-nums">{line.detail || "—"}</td>
+                                        <td className="whitespace-nowrap py-3.5 pl-3 text-right font-semibold tabular-nums">
+                                            {formatMoney(line.amount)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr className="border-t-2 border-dashed border-black/15 text-base font-bold dark:border-white/15">
+                                    <td className="pt-4 pr-3" colSpan="2">Tổng cộng</td>
+                                    <td className="whitespace-nowrap pt-4 pl-3 text-right tabular-nums">
+                                        {formatMoney(inv.total)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    {inv.status === "paid" && inv.paidAt && (
+                        <p className="mt-5 inline-flex items-center rounded-full bg-pastel-green/25 px-4 py-2 text-xs font-semibold text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-200">
+                            Đã thu ngày {formatDate(inv.paidAt)}
+                        </p>
+                    )}
+                </div>
+            </article>
+        </div>
+    );
+};
+
+export default InvoiceDetail;

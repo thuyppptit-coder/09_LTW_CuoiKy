@@ -3,68 +3,105 @@ import useFetch from "../hooks/useFetch";
 import { useAuth } from "../context/AuthContext";
 import Badge from "../components/Badge";
 import ContactForm from "../components/ContactForm";
+import Spinner from "../components/Spinner";
+import { ChevronLeftIcon } from "../components/Icons";
 
 const STATUS = {
-  available: ["Trống", "green"],
-  occupied: ["Đang thuê", "yellow"],
-  maintenance: ["Đang sửa", "red"],
+    available: ["Trống", "green"],
+    occupied: ["Đang thuê", "yellow"],
+    maintenance: ["Đang sửa", "red"],
 };
 
 const Row = ({ label, children }) => (
-  <div className="flex justify-between gap-4 border-b border-gray-200 py-2 dark:border-gray-700">
-    <dt className="text-gray-500">{label}</dt>
-    <dd className="font-medium">{children}</dd>
-  </div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 py-3 last:border-b-0 dark:border-white/10">
+        <dt className="text-sm opacity-70">{label}</dt>
+        <dd className="text-right text-sm font-semibold tabular-nums">{children}</dd>
+    </div>
 );
 
 const RoomDetail = () => {
-  const { id } = useParams();
-  const { user } = useAuth();
-  const { data, loading, error } = useFetch(`/rooms/${id}`);
+    const { id } = useParams();
+    const { user } = useAuth();
+    const { data, loading, error } = useFetch(`/rooms/${id}`);
 
-  if (loading) return <p>Đang tải...</p>;
-  if (error) {
+    if (loading) return <Spinner />;
+    if (error) {
+        return (
+            <div className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
+                <p className="mb-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>
+                <Link
+                    to="/"
+                    className="inline-flex min-h-10 items-center rounded-full bg-ink px-5 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                >
+                    Về trang chủ
+                </Link>
+            </div>
+        );
+    }
+
+    const room = data.data;
+    const [label, color] = STATUS[room.status] || ["", "gray"];
+    const showContact = user?.role !== "owner";
+
     return (
-      <div>
-        <p className="mb-3 text-red-600">{error}</p>
-        <Link to="/" className="text-blue-600 underline">Về trang chủ</Link>
-      </div>
+        <div className="space-y-6">
+            <div>
+                <Link
+                    to={user?.role === "owner" ? "/owner/rooms" : "/"}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-4 py-2 text-sm font-medium transition-colors hover:opacity-80 dark:bg-slate-900"
+                >
+                    <ChevronLeftIcon className="h-4 w-4" />
+                    <span>Quay lại</span>
+                </Link>
+            </div>
+
+            <div className={showContact ? "grid gap-6 lg:grid-cols-5 lg:items-start" : "max-w-3xl space-y-6"}>
+                <div className={showContact ? "space-y-6 lg:col-span-3" : "space-y-6"}>
+                    <section className="rounded-3xl bg-pastel-pink p-6 text-ink dark:bg-pink-300/70 dark:text-ink">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h1 className="text-3xl font-bold tracking-tight">Phòng {room.name}</h1>
+                            <Badge color={color}>{label}</Badge>
+                        </div>
+                        <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                            {Number(room.price).toLocaleString("vi-VN")} đ
+                            <span className="text-base font-normal opacity-75">/tháng</span>
+                        </p>
+                        <p className="mt-2 text-sm opacity-80">
+                            {room.area} m² · {room.buildingId?.name}
+                        </p>
+                    </section>
+
+                    <section className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
+                        <h2 className="mb-3 text-lg font-bold tracking-tight">Thông tin chi tiết</h2>
+                        <dl>
+                            <Row label="Giá thuê">{Number(room.price).toLocaleString("vi-VN")} đ/tháng</Row>
+                            <Row label="Diện tích">{room.area} m²</Row>
+                            <Row label="Dãy trọ">{room.buildingId?.name}</Row>
+                            <Row label="Địa chỉ">{room.buildingId?.address}</Row>
+                            <Row label="Giá điện">{Number(room.buildingId?.electricPrice).toLocaleString("vi-VN")} đ/số</Row>
+                            <Row label="Giá nước">{Number(room.buildingId?.waterPrice).toLocaleString("vi-VN")} đ/số</Row>
+                            <Row label="Phí dịch vụ">{Number(room.buildingId?.serviceFee).toLocaleString("vi-VN")} đ/tháng</Row>
+                        </dl>
+
+                        {room.description && (
+                            <div className="mt-5 rounded-2xl bg-cream/80 p-4 text-sm leading-relaxed dark:bg-slate-950/60">
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-60">Mô tả</p>
+                                <p>{room.description}</p>
+                            </div>
+                        )}
+                    </section>
+                </div>
+
+                {showContact && (
+                    <section className="rounded-3xl bg-cream-card p-6 lg:col-span-2 dark:bg-slate-900">
+                        <h2 className="mb-1 text-xl font-bold tracking-tight">Quan tâm phòng này?</h2>
+                        <p className="mb-5 text-sm opacity-70">Để lại liên hệ để chủ trọ tư vấn chi tiết.</p>
+                        <ContactForm roomId={room._id} />
+                    </section>
+                )}
+            </div>
+        </div>
     );
-  }
-
-  const room = data.data; // API của B trả { data: room }
-  const [label, color] = STATUS[room.status] || ["", "gray"];
-
-  return (
-    <div className="max-w-2xl">
-      <Link to={user?.role === "owner" ? "/owner/rooms" : "/"} className="mb-3 inline-block text-sm text-blue-600 underline">
-        ← Quay lại
-      </Link>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-bold">Phòng {room.name}</h2>
-        <Badge color={color}>{label}</Badge>
-      </div>
-
-      <dl className="mb-4">
-        <Row label="Giá thuê">{Number(room.price).toLocaleString("vi-VN")} đ/tháng</Row>
-        <Row label="Diện tích">{room.area} m²</Row>
-        <Row label="Dãy trọ">{room.buildingId?.name}</Row>
-        <Row label="Địa chỉ">{room.buildingId?.address}</Row>
-        <Row label="Giá điện">{Number(room.buildingId?.electricPrice).toLocaleString("vi-VN")} đ/số</Row>
-        <Row label="Giá nước">{Number(room.buildingId?.waterPrice).toLocaleString("vi-VN")} đ/số</Row>
-        <Row label="Phí dịch vụ">{Number(room.buildingId?.serviceFee).toLocaleString("vi-VN")} đ/tháng</Row>
-      </dl>
-      {room.description && <p className="mb-6">{room.description}</p>}
-
-      {/* Chỉ khách và người thuê mới thấy form liên hệ */}
-      {user?.role !== "owner" && (
-        <section className="border-t border-gray-200 pt-6 dark:border-gray-700">
-          <h3 className="mb-3 text-lg font-semibold">Quan tâm phòng này? Để lại liên hệ</h3>
-          <ContactForm roomId={room._id} />
-        </section>
-      )}
-    </div>
-  );
 };
 
 export default RoomDetail;

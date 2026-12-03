@@ -75,3 +75,28 @@ export const updateRepairStatus = asyncHandler(async (req, res) => {
     await repair.save();
     res.json({ repair });
 });
+
+// DELETE /api/repairs/:id  (tenant): chỉ được hủy/xóa yêu cầu của chính mình khi còn trạng thái Mới
+export const deleteMyRepair = asyncHandler(async (req, res) => {
+    const repair = await RepairRequest.findById(req.params.id);
+    if (!repair) throw new AppError("Không tìm thấy yêu cầu sửa chữa", 404);
+
+    if (repair.tenantId.toString() !== req.user._id.toString()) {
+        throw new AppError("Bạn không có quyền hủy yêu cầu này", 403);
+    }
+
+    if (repair.status !== "new") {
+        throw new AppError("Chỉ có thể hủy yêu cầu khi vẫn đang ở trạng thái Mới", 400);
+    }
+
+    const deleted = await RepairRequest.findOneAndDelete({
+        _id: repair._id,
+        tenantId: req.user._id,
+        status: "new",
+    });
+    if (!deleted) {
+        throw new AppError("Chỉ có thể hủy yêu cầu khi vẫn đang ở trạng thái Mới", 400);
+    }
+
+    res.json({ message: "Đã hủy yêu cầu sửa chữa", id: deleted._id });
+});

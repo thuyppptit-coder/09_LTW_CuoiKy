@@ -24,7 +24,8 @@ const seedUsers = async () => {
 const log = (msg) => console.log(`  ${msg}`);
 
 const seedDemoData = async () => {
-    const [tenant1, tenant2] = await Promise.all([
+    const [owner, tenant1, tenant2] = await Promise.all([
+        User.findOne({ email: "owner@demo.com" }),
         User.findOne({ email: "tenant1@demo.com" }),
         User.findOne({ email: "tenant2@demo.com" }),
     ]);
@@ -39,8 +40,8 @@ const seedDemoData = async () => {
     await Promise.all([Building.deleteMany(), Room.deleteMany()]);
 
     const [bA, bB] = await Building.create([
-        { name: "Dãy trọ A", address: "12 Trần Phú, Hà Đông, Hà Nội", electricPrice: 3500, waterPrice: 15000, serviceFee: 100000, description: "Gần trường, có chỗ để xe" },
-        { name: "Dãy trọ B", address: "45 Nguyễn Trãi, Thanh Xuân, Hà Nội", electricPrice: 3800, waterPrice: 18000, serviceFee: 150000, description: "Có thang máy" },
+        { ownerId: owner._id, name: "Dãy trọ A", address: "12 Trần Phú, Hà Đông, Hà Nội", electricPrice: 3500, waterPrice: 15000, serviceFee: 100000, description: "Gần trường, có chỗ để xe" },
+        { ownerId: owner._id, name: "Dãy trọ B", address: "45 Nguyễn Trãi, Thanh Xuân, Hà Nội", electricPrice: 3800, waterPrice: 18000, serviceFee: 150000, description: "Có thang máy" },
     ]);
 
     const createdRooms = await Room.create([

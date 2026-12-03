@@ -16,9 +16,29 @@ export const createContact = async (req, res, next) => {
 export const getContacts = async (req, res, next) => {
   try {
     const contacts = await Contact.find()
-      .populate("roomId", "roomNumber price")
+      .populate("roomId", "name price")
       .sort({ createdAt: -1 });
     res.json({ data: contacts });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateContactStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!["Mới", "Đã liên hệ"].includes(status)) {
+      return res.status(400).json({ message: "Trạng thái liên hệ không hợp lệ" });
+    }
+    const contact = await Contact.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    ).populate("roomId", "name price");
+    if (!contact) {
+      return res.status(404).json({ message: "Không tìm thấy liên hệ" });
+    }
+    res.json({ message: "Cập nhật trạng thái thành công", data: contact });
   } catch (err) {
     next(err);
   }

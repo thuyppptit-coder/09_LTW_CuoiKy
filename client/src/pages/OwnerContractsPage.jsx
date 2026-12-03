@@ -4,14 +4,11 @@ import api from '../services/api';
 import { fetchRooms } from '../features/rooms/roomSlice';
 import { createContract, endContract, fetchContracts } from '../features/contracts/contractSlice';
 import ContractCard from "../components/ContractCard";
-<<<<<<< Updated upstream
-=======
 import Button from "../components/Button";
 import DateInput from "../components/DateInput";
 
 const fieldClass = "w-full rounded border border-gray-300 px-3 py-2 dark:border-gray-600 dark:bg-gray-800";
 const errorFieldClass = "border-red-500 dark:border-red-500";
->>>>>>> Stashed changes
 
 const emptyForm = { roomId: '', tenantId: '', startDate: '', endDate: '', deposit: '', rent: '' };
 
@@ -106,62 +103,6 @@ export default function OwnerContractsPage() {
       {error && <p className="text-red-600">{error}</p>}
       {tenantError && <p className="text-red-600">{tenantError}</p>}
 
-<<<<<<< Updated upstream
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="roomId">Phòng</label>
-        <select id="roomId" value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })} required>
-          <option value="">-- Chọn phòng trống --</option>
-          {rooms.map((r) => (
-            <option key={r._id} value={r._id}>
-              Phòng {r.name} - {r.price.toLocaleString()} đ
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="tenantId">Người thuê</label>
-        <select id="tenantId" value={form.tenantId} onChange={(e) => setForm({ ...form, tenantId: e.target.value })} required>
-          <option value="">-- Chọn người thuê --</option>
-          {tenants.map((t) => (
-            <option key={t._id} value={t._id}>
-              {t.name} ({t.email})
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="startDate">Ngày bắt đầu</label>
-        <input
-          id="startDate"
-          type="date"
-          value={form.startDate}
-          onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-          required
-        />
-        <label htmlFor="endDate">Ngày kết thúc</label>
-        <input
-          id="endDate"
-          type="date"
-          value={form.endDate}
-          onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-          required
-        />
-        <label htmlFor="deposit">Tiền cọc</label>
-        <input
-          id="deposit"
-          type="number"
-          placeholder="Tiền cọc"
-          value={form.deposit}
-          onChange={(e) => setForm({ ...form, deposit: e.target.value })}
-        />
-        <label htmlFor="rent">Tiền thuê/tháng</label>
-        <input
-          id="rent"
-          type="number"
-          placeholder="Mặc định theo giá phòng"
-          value={form.rent}
-          onChange={(e) => setForm({ ...form, rent: e.target.value })}
-        />
-        <button type="submit">Tạo hợp đồng</button>
-=======
       <form
         onSubmit={handleSubmit}
         noValidate
@@ -256,15 +197,14 @@ export default function OwnerContractsPage() {
         <div className="sm:col-span-2">
           <Button type="submit">Tạo hợp đồng</Button>
         </div>
->>>>>>> Stashed changes
       </form>
 
       {loading && <p>Đang tải danh sách hợp đồng...</p>}
-    <ul className="mt-4 space-y-3">
-  {contracts.map((c) => (
-    <ContractCard key={c._id} contract={c} onEnd={handleEnd} />
-  ))}
-</ul>
+      <ul className="mt-4 space-y-3">
+        {contracts.map((c) => (
+          <ContractCard key={c._id} contract={c} onEnd={handleEnd} />
+        ))}
+      </ul>
     </div>
   );
 }

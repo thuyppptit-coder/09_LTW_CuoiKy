@@ -1,2 +1,56 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant desktop-fit (@media (min-width: 1024px) and (min-height: 760px));
+
+@theme {
+    --color-cream: #f6f1e7;
+    --color-cream-card: #efe9dc;
+    --color-ink: #141414;
+    --color-pastel-pink: #f4b9d6;
+    --color-pastel-blue: #b9c8ef;
+    --color-pastel-yellow: #f5d86a;
+    --color-pastel-green: #8aa860;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+    html {
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+        background-color: var(--color-cream);
+        color: var(--color-ink);
+    }
+
+    .dark body {
+        background-color: #020617;
+        color: #f1f5f9;
+    }
+
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+}
+
+/* In hóa đơn: chỉ in phần .print-area, ẩn menu, nút và nền modal */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    .print-area,
+    .print-area * {
+        visibility: visible;
+    }
+    .print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 24px;
+        background: #fff;
+        color: #000;
+    }
+}

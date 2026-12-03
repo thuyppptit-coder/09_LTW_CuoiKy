@@ -1,4 +1,5 @@
 import Building from "../models/Building.js";
+import Room from "../models/Room.js";
 
 export const getBuildings = async (req, res, next) => {
   try {
@@ -40,13 +41,17 @@ export const updateBuilding = async (req, res, next) => {
 
 export const deleteBuilding = async (req, res, next) => {
   try {
-    const building = await Building.findOneAndDelete({
+    const building = await Building.findOne({
       _id: req.params.id,
       ownerId: req.user.id,
     });
     if (!building) {
       return res.status(404).json({ message: "Không tìm thấy dãy trọ" });
     }
+    if (await Room.exists({ buildingId: building._id })) {
+      return res.status(409).json({ message: "Không thể xóa dãy trọ đang còn phòng" });
+    }
+    await building.deleteOne();
     res.json({ message: "Đã xóa dãy trọ" });
   } catch (err) {
     next(err);
