@@ -7,4 +7,5 @@ export const formatMonth = (month) => {
     return `Tháng ${m}/${year}`;
 };
 
-export const formatDate = (date) => (date ? new Date(date).toLocaleDateString("vi-VN") : "");
+export const formatDate = (date) =>
+    date ? new Date(date).toLocaleDateString("vi-VN", { timeZone: "UTC" }) : "";
