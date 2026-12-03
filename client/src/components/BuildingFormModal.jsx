@@ -2,6 +2,7 @@ import { useState } from "react";
 import Modal from "./Modal";
 import InputField from "./InputField";
 import Button from "./Button";
+import ImageUploader from "./ImageUploader";
 
 const FIELDS = [
     ["name", "Tên dãy trọ", "text"],
@@ -20,6 +21,8 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
         serviceFee: building?.serviceFee ?? 0,
     });
     const [error, setError] = useState("");
+    const [imageError, setImageError] = useState("");
+    const [images, setImages] = useState([]);
     const [saving, setSaving] = useState(false);
 
     const handleChange = (e) => {
@@ -33,14 +36,29 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
             setError("Vui lòng nhập tên và địa chỉ");
             return;
         }
+        if (
+            !Number.isFinite(Number(form.electricPrice)) ||
+            Number(form.electricPrice) < 0 ||
+            !Number.isFinite(Number(form.waterPrice)) ||
+            Number(form.waterPrice) < 0 ||
+            !Number.isFinite(Number(form.serviceFee)) ||
+            Number(form.serviceFee) < 0
+        ) {
+            setError("Đơn giá điện, nước và phí dịch vụ phải là số không âm");
+            return;
+        }
+        if (imageError) return;
         setSaving(true);
         try {
-            await onSubmit({
-                ...form,
-                electricPrice: Number(form.electricPrice),
-                waterPrice: Number(form.waterPrice),
-                serviceFee: Number(form.serviceFee),
-            });
+            await onSubmit(
+                {
+                    ...form,
+                    electricPrice: Number(form.electricPrice),
+                    waterPrice: Number(form.waterPrice),
+                    serviceFee: Number(form.serviceFee),
+                },
+                images
+            );
         } catch (err) {
             setError(err.message);
             setSaving(false);
@@ -61,6 +79,14 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
                         onChange={handleChange}
                     />
                 ))}
+                <ImageUploader
+                    existingImages={building?.images ?? []}
+                    files={images}
+                    onChange={setImages}
+                    onError={setImageError}
+                    label="Ảnh dãy trọ (tối đa 3 ảnh, 2MB/ảnh)"
+                />
+                {imageError && <p className="mb-4 text-sm text-rose-600 dark:text-rose-400">{imageError}</p>}
                 {error && (
                     <p className="mb-4 rounded-2xl bg-rose-200/70 px-4 py-2.5 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
                         {error}

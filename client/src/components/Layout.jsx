@@ -26,7 +26,6 @@ import {
 const OWNER_MENU = [
     { to: "/owner", label: "Tổng quan", icon: DashboardIcon, end: true },
     { to: "/owner/buildings", label: "Dãy trọ", icon: BuildingIcon },
-    { to: "/owner/rooms", label: "Phòng", icon: RoomIcon },
     { to: "/owner/contracts", label: "Hợp đồng", icon: ContractIcon },
     { to: "/owner/readings", label: "Nhập chỉ số", icon: GaugeIcon },
     { to: "/owner/invoices", label: "Hóa đơn", icon: InvoiceIcon },
