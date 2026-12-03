@@ -6,7 +6,7 @@ export const getContracts = async (req, res, next) => {
   try {
     const filter = req.user.role === "tenant" ? { tenantId: req.user.id } : {};
     const contracts = await Contract.find(filter)
-      .populate("roomId", "name price area status buildingId")
+      .populate("roomId", "name price deposit area status buildingId")
       .populate("tenantId", "name email phone")
       .sort({ createdAt: -1 });
     res.json({ data: contracts });
@@ -58,8 +58,11 @@ export const createContract = async (req, res, next) => {
       tenantId,
       startDate,
       endDate,
-      rent: rent !== "" && rent !== undefined ? Number(rent) : room.price,
-      deposit: deposit !== "" && deposit !== undefined ? Number(deposit) : 0,
+      rent: rent !== "" && rent !== undefined && rent !== null ? Number(rent) : room.price,
+      deposit:
+        deposit !== "" && deposit !== undefined && deposit !== null
+          ? Number(deposit)
+          : room.deposit ?? 0,
       status: "active",
     });
 

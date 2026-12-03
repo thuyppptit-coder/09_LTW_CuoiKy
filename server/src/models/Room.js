@@ -9,6 +9,7 @@ const roomSchema = new mongoose.Schema(
     },
     name: { type: String, required: true, trim: true },
     price: { type: Number, required: true, min: 0 },
+    deposit: { type: Number, default: 0, min: 0 },
     area: { type: Number, required: true, min: 1 },
     description: { type: String, default: "" },
     images: [{ type: String }],

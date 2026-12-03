@@ -45,13 +45,13 @@ const seedDemoData = async () => {
     ]);
 
     const createdRooms = await Room.create([
-        { buildingId: bA._id, name: "A101", price: 2500000, area: 20, description: "Tầng 1, có gác lửng", status: "occupied" },
-        { buildingId: bA._id, name: "A102", price: 2800000, area: 25, description: "Tầng 1, có ban công", status: "occupied" },
-        { buildingId: bA._id, name: "A103", price: 2200000, area: 18, description: "Tầng 1, phòng nhỏ", status: "available" },
-        { buildingId: bA._id, name: "A201", price: 3000000, area: 28, description: "Tầng 2, thoáng mát", status: "available" },
-        { buildingId: bA._id, name: "A202", price: 2600000, area: 22, description: "Đang sửa điện", status: "maintenance" },
-        { buildingId: bB._id, name: "B101", price: 3500000, area: 30, description: "Đầy đủ nội thất", status: "available" },
-        { buildingId: bB._id, name: "B102", price: 3200000, area: 26, description: "Có điều hòa", status: "available" },
+        { buildingId: bA._id, name: "A101", price: 2500000, deposit: 2500000, area: 20, description: "Tầng 1, có gác lửng", status: "occupied" },
+        { buildingId: bA._id, name: "A102", price: 2800000, deposit: 2800000, area: 25, description: "Tầng 1, có ban công", status: "occupied" },
+        { buildingId: bA._id, name: "A103", price: 2200000, deposit: 2200000, area: 18, description: "Tầng 1, phòng nhỏ", status: "available" },
+        { buildingId: bA._id, name: "A201", price: 3000000, deposit: 3000000, area: 28, description: "Tầng 2, thoáng mát", status: "available" },
+        { buildingId: bA._id, name: "A202", price: 2600000, deposit: 2600000, area: 22, description: "Đang sửa điện", status: "maintenance" },
+        { buildingId: bB._id, name: "B101", price: 3500000, deposit: 3500000, area: 30, description: "Đầy đủ nội thất", status: "available" },
+        { buildingId: bB._id, name: "B102", price: 3200000, deposit: 3200000, area: 26, description: "Có điều hòa", status: "available" },
     ]);
     const rooms = Object.fromEntries(createdRooms.map((room) => [room.name, room]));
     log(`Buildings: 2, Rooms: ${createdRooms.length}`);
