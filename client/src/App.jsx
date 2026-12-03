@@ -4,6 +4,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import { ProfilePage, ChangePasswordPage } from "./pages/Account";
 import OwnerArea from "./pages/OwnerArea";
 import TenantArea from "./pages/TenantArea";
 import NotFound from "./pages/NotFound";
@@ -53,6 +54,12 @@ const App = () => (
           <Route path="invoices/:id" element={<TenantInvoiceDetail />} />
           <Route path="repairs" element={<TenantRepairs />} />
         </Route>
+      </Route>
+
+      {/* Quản lý tài khoản cá nhân (cả chủ trọ & người thuê) */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="account" element={<ProfilePage />} />
+        <Route path="account/password" element={<ChangePasswordPage />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />

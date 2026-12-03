@@ -4,14 +4,16 @@ import useLocalStorage from "../hooks/useLocalStorage";
 const ThemeContext = createContext(null);
 
 export const ThemeProvider = ({ children }) => {
-    const [theme, setTheme] = useLocalStorage("theme", "light");
+    const [rawTheme, setTheme] = useLocalStorage("theme", "light");
+    const theme = rawTheme === "dark" ? "dark" : "light";
 
-    // Gắn/gỡ class "dark" trên <html> mỗi khi theme đổi
+    // Gắn/gỡ class "dark" và color-scheme trên <html> mỗi khi theme đổi
     useEffect(() => {
         document.documentElement.classList.toggle("dark", theme === "dark");
+        document.documentElement.style.colorScheme = theme;
     }, [theme]);
 
-    const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
+    const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
     return (
         <ThemeContext.Provider value={{ theme, toggleTheme }}>
