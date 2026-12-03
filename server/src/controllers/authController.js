@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -47,4 +48,54 @@ export const login = asyncHandler(async (req, res) => {
 // GET /api/auth/me  (cần đăng nhập)
 export const getMe = asyncHandler(async (req, res) => {
     res.json({ user: toUserResponse(req.user) });
+});
+
+// PATCH /api/auth/change-password  (cần đăng nhập)
+export const changePassword = asyncHandler(async (req, res) => {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+        throw new AppError("Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới", 400);
+    }
+    if (newPassword.length < 6) {
+        throw new AppError("Mật khẩu mới tối thiểu 6 ký tự", 400);
+    }
+    if (newPassword === currentPassword) {
+        throw new AppError("Mật khẩu mới phải khác mật khẩu hiện tại", 400);
+    }
+
+    const user = await User.findById(req.user._id).select("+password");
+    if (!user || !(await user.comparePassword(currentPassword))) {
+        throw new AppError("Mật khẩu hiện tại không đúng", 400);
+    }
+
+    user.password = newPassword;
+    await user.save();
+    res.json({ message: "Đổi mật khẩu thành công" });
+});
+
+// DELETE /api/auth/me  (cần đăng nhập)
+export const deleteMe = asyncHandler(async (req, res) => {
+    const { password } = req.body || {};
+    if (!password) {
+        throw new AppError("Vui lòng nhập mật khẩu để xác nhận xóa tài khoản", 400);
+    }
+
+    const user = await User.findById(req.user._id).select("+password");
+    if (!user) throw new AppError("Tài khoản không còn tồn tại", 404);
+
+    if (!(await user.comparePassword(password))) {
+        throw new AppError("Mật khẩu xác nhận không đúng", 400);
+    }
+
+    if (user.role === "owner") {
+        throw new AppError("Không thể tự xóa tài khoản chủ trọ", 403);
+    }
+
+    const Contract = mongoose.models.Contract;
+    if (Contract && (await Contract.exists({ tenantId: user._id, status: "active" }))) {
+        throw new AppError("Không thể xóa tài khoản khi vẫn còn hợp đồng thuê đang hiệu lực", 409);
+    }
+
+    await user.deleteOne();
+    res.json({ message: "Đã xóa tài khoản thành công" });
 });

@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import useOwnerNotifications from "../hooks/useOwnerNotifications";
 import Button from "./Button";
+import DeleteAccountModal from "./DeleteAccountModal";
 import {
     HomeIcon,
     DashboardIcon,
@@ -21,6 +22,9 @@ import {
     LogoutIcon,
     MenuIcon,
     CloseIcon,
+    UserIcon,
+    LockIcon,
+    TrashIcon,
 } from "./Icons";
 
 const OWNER_MENU = [
@@ -35,6 +39,7 @@ const OWNER_MENU = [
 ];
 
 const TENANT_MENU = [
+    { to: "/", label: "Trang chủ", icon: HomeIcon, end: true },
     { to: "/tenant", label: "Phòng và hợp đồng", icon: RoomIcon, end: true },
     { to: "/tenant/invoices", label: "Hóa đơn", icon: InvoiceIcon },
     { to: "/tenant/repairs", label: "Sửa chữa", icon: RepairIcon },
@@ -55,6 +60,8 @@ const sidebarLinkClass = ({ isActive }) =>
     }`;
 
 const getPageTitle = (pathname, role) => {
+    if (pathname === "/account") return "Thông tin cá nhân";
+    if (pathname === "/account/password") return "Đổi mật khẩu";
     const items = role === "owner" ? OWNER_MENU : TENANT_MENU;
     const exact = items.find((item) => item.to === pathname);
     if (exact) return exact.label;
@@ -63,13 +70,45 @@ const getPageTitle = (pathname, role) => {
     return role === "owner" ? "Khu vực chủ trọ" : "Khu vực người thuê";
 };
 
+const getInitials = (name = "") => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "U";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return parts
+        .slice(0, 3)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase();
+};
+
 const Layout = () => {
     const { user } = useAuth();
     const { theme, toggleTheme } = useTheme();
     const { pathname } = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [accountOpen, setAccountOpen] = useState(false);
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const accountMenuRef = useRef(null);
     const ownerCounts = useOwnerNotifications(user?.role === "owner", pathname);
     const totalOwnerAlerts = ownerCounts.repairs + ownerCounts.contacts;
+
+    useEffect(() => {
+        if (!accountOpen) return undefined;
+        const handleClickOutside = (e) => {
+            if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+                setAccountOpen(false);
+            }
+        };
+        const handleEscape = (e) => {
+            if (e.key === "Escape") setAccountOpen(false);
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleEscape);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleEscape);
+        };
+    }, [accountOpen]);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -77,7 +116,16 @@ const Layout = () => {
         window.location.replace("/login");
     };
 
-    if (!user) {
+    const isPublicPage =
+        pathname === "/" ||
+        pathname.startsWith("/rooms/") ||
+        pathname === "/login" ||
+        pathname === "/register";
+
+    if (!user || isPublicPage) {
+        const dashboardPath = user?.role === "owner" ? "/owner" : "/tenant";
+        const dashboardLabel = user?.role === "owner" ? "Khu vực chủ trọ" : "Khu vực người thuê";
+
         return (
             <div className="min-h-screen overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100">
                 <header className="sticky top-0 z-30 border-b border-black/5 bg-cream/90 backdrop-blur-xs dark:border-white/10 dark:bg-slate-950/90">
@@ -94,14 +142,26 @@ const Layout = () => {
                                 <HomeIcon className="h-4 w-4" />
                                 <span>Trang chủ</span>
                             </NavLink>
-                            <NavLink to="/login" className={guestLinkClass}>
-                                <LoginIcon className="h-4 w-4" />
-                                <span>Đăng nhập</span>
-                            </NavLink>
-                            <NavLink to="/register" className={guestLinkClass}>
-                                <RegisterIcon className="h-4 w-4" />
-                                <span>Đăng ký</span>
-                            </NavLink>
+                            {user ? (
+                                <NavLink
+                                    to={dashboardPath}
+                                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                >
+                                    <DashboardIcon className="h-4 w-4" />
+                                    <span>{dashboardLabel}</span>
+                                </NavLink>
+                            ) : (
+                                <>
+                                    <NavLink to="/login" className={guestLinkClass}>
+                                        <LoginIcon className="h-4 w-4" />
+                                        <span>Đăng nhập</span>
+                                    </NavLink>
+                                    <NavLink to="/register" className={guestLinkClass}>
+                                        <RegisterIcon className="h-4 w-4" />
+                                        <span>Đăng ký</span>
+                                    </NavLink>
+                                </>
+                            )}
                             <Button
                                 variant="secondary"
                                 onClick={toggleTheme}
@@ -125,75 +185,55 @@ const Layout = () => {
     const menuItems = user.role === "owner" ? OWNER_MENU : TENANT_MENU;
     const pageTitle = getPageTitle(pathname, user.role);
     const isOwnerDashboard = pathname === "/owner";
+    const initials = getInitials(user.name);
+    const roleLabel = user.role === "owner" ? "Chủ trọ" : "Người thuê";
 
     const renderSidebarBody = (onNavigate) => (
-        <div className="flex h-full flex-col justify-between p-4">
-            <div>
-                <div className="mb-6 flex items-center justify-between gap-2 px-2 pt-1">
-                    <div className="flex items-center gap-2.5">
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pastel-yellow text-ink">
-                            <BuildingIcon className="h-5 w-5" />
-                        </span>
-                        <span className="text-base font-bold tracking-tight text-white">Quản lý nhà trọ</span>
-                    </div>
-                    {onNavigate && (
-                        <button
-                            type="button"
-                            onClick={onNavigate}
-                            aria-label="Đóng menu"
-                            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
-                        >
-                            <CloseIcon className="h-5 w-5" />
-                        </button>
-                    )}
+        <div className="flex h-full flex-col p-4">
+            <div className="mb-6 flex items-center justify-between gap-2 px-2 pt-1">
+                <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pastel-yellow text-ink">
+                        <BuildingIcon className="h-5 w-5" />
+                    </span>
+                    <span className="text-base font-bold tracking-tight text-white">Quản lý nhà trọ</span>
                 </div>
-
-                <nav aria-label="Menu điều hướng" className="space-y-1">
-                    {menuItems.map(({ to, label, icon: Icon, end, badgeKey }) => {
-                        const badgeCount = badgeKey ? ownerCounts[badgeKey] : 0;
-                        return (
-                            <NavLink
-                                key={to}
-                                to={to}
-                                end={end}
-                                onClick={onNavigate}
-                                className={sidebarLinkClass}
-                            >
-                                <Icon className="h-5 w-5 shrink-0" />
-                                <span className="flex-1 truncate">{label}</span>
-                                {badgeCount > 0 && (
-                                    <span
-                                        aria-label={`${badgeCount} mới`}
-                                        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-none text-white tabular-nums"
-                                    >
-                                        {badgeCount > 99 ? "99+" : badgeCount}
-                                    </span>
-                                )}
-                            </NavLink>
-                        );
-                    })}
-                </nav>
+                {onNavigate && (
+                    <button
+                        type="button"
+                        onClick={onNavigate}
+                        aria-label="Đóng menu"
+                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+                    >
+                        <CloseIcon className="h-5 w-5" />
+                    </button>
+                )}
             </div>
 
-            <div className="mt-6 space-y-2 border-t border-white/10 pt-4">
-                <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label="Đổi chế độ giao diện"
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 py-2 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                    {theme === "light" ? <MoonIcon className="h-5 w-5 shrink-0" /> : <SunIcon className="h-5 w-5 shrink-0" />}
-                    <span>{theme === "light" ? "Chế độ tối" : "Chế độ sáng"}</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-full px-4 py-2 text-sm text-rose-300 transition-colors hover:bg-rose-500/20 hover:text-rose-200"
-                >
-                    <LogoutIcon className="h-5 w-5 shrink-0" />
-                    <span>Đăng xuất</span>
-                </button>
-            </div>
+            <nav aria-label="Menu điều hướng" className="space-y-1">
+                {menuItems.map(({ to, label, icon: Icon, end, badgeKey }) => {
+                    const badgeCount = badgeKey ? ownerCounts[badgeKey] : 0;
+                    return (
+                        <NavLink
+                            key={to}
+                            to={to}
+                            end={end}
+                            onClick={onNavigate}
+                            className={sidebarLinkClass}
+                        >
+                            <Icon className="h-5 w-5 shrink-0" />
+                            <span className="flex-1 truncate">{label}</span>
+                            {badgeCount > 0 && (
+                                <span
+                                    aria-label={`${badgeCount} mới`}
+                                    className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-none text-white tabular-nums"
+                                >
+                                    {badgeCount > 99 ? "99+" : badgeCount}
+                                </span>
+                            )}
+                        </NavLink>
+                    );
+                })}
+            </nav>
         </div>
     );
 
@@ -203,7 +243,7 @@ const Layout = () => {
                 isOwnerDashboard ? "desktop-fit:h-dvh desktop-fit:overflow-hidden" : ""
             }`}
         >
-            <aside className="hidden w-60 shrink-0 bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+            <aside className="hidden w-60 shrink-0 bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col dark:border-r dark:border-white/10">
                 {renderSidebarBody(undefined)}
             </aside>
 
@@ -228,61 +268,181 @@ const Layout = () => {
                     isOwnerDashboard ? "desktop-fit:min-h-0 desktop-fit:overflow-hidden" : ""
                 }`}
             >
-                <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-black/5 bg-cream/90 px-4 py-2.5 backdrop-blur-xs lg:hidden dark:border-white/10 dark:bg-slate-950/90">
-                    <button
-                        type="button"
-                        onClick={() => setMenuOpen(true)}
-                        aria-label="Mở menu"
-                        className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/10"
-                    >
-                        <MenuIcon className="h-5 w-5" />
-                        {totalOwnerAlerts > 0 && (
-                            <span
-                                aria-label={`${totalOwnerAlerts} thông báo mới`}
-                                className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-cream dark:ring-slate-950"
-                            />
-                        )}
-                    </button>
-                    <span className="truncate text-base font-bold tracking-tight">Quản lý nhà trọ</span>
-                    <button
-                        type="button"
-                        onClick={toggleTheme}
-                        aria-label="Đổi chế độ giao diện"
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/10"
-                    >
-                        {theme === "light" ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                    </button>
+                <header className="sticky top-0 z-30 border-b border-black/5 bg-cream/95 px-4 py-2.5 backdrop-blur-xs sm:px-6 lg:px-8 dark:border-white/10 dark:bg-slate-950/95">
+                    <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => setMenuOpen(true)}
+                                aria-label="Mở menu"
+                                className="relative inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 lg:hidden dark:text-slate-100 dark:hover:bg-white/10"
+                            >
+                                <MenuIcon className="h-5 w-5" />
+                                {totalOwnerAlerts > 0 && (
+                                    <span
+                                        aria-label={`${totalOwnerAlerts} thông báo mới`}
+                                        className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-cream dark:ring-slate-950"
+                                    />
+                                )}
+                            </button>
+                            <div className="min-w-0">
+                                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-ink/55 dark:text-slate-400">
+                                    Quản lý nhà trọ
+                                </p>
+                                <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">
+                                    {pageTitle}
+                                </h1>
+                            </div>
+                        </div>
+
+                        <div ref={accountMenuRef} className="relative flex shrink-0 items-center gap-2 sm:gap-3">
+                            <button
+                                type="button"
+                                onClick={toggleTheme}
+                                aria-label="Đổi chế độ giao diện"
+                                title={theme === "light" ? "Chuyển sang chế độ tối" : "Chuyển sang chế độ sáng"}
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-black/10 bg-cream-card p-1 transition-colors hover:border-black/20 dark:border-white/10 dark:bg-slate-900 dark:hover:border-white/20"
+                            >
+                                <span
+                                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                                        theme === "light"
+                                            ? "bg-white text-ink shadow-xs"
+                                            : "text-slate-400"
+                                    }`}
+                                >
+                                    <SunIcon className="h-4 w-4" />
+                                </span>
+                                <span
+                                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                                        theme === "dark"
+                                            ? "bg-slate-800 text-pastel-yellow shadow-xs"
+                                            : "text-ink/45"
+                                    }`}
+                                >
+                                    <MoonIcon className="h-4 w-4" />
+                                </span>
+                            </button>
+
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => setAccountOpen((prev) => !prev)}
+                                    aria-label="Mở menu tài khoản"
+                                    aria-expanded={accountOpen}
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pl-2 pr-1 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                                >
+                                    <div className="hidden text-right sm:block">
+                                        <p className="max-w-[140px] truncate text-sm font-semibold leading-tight">
+                                            {user.name}
+                                        </p>
+                                        <p className="text-xs leading-tight opacity-65">{roleLabel}</p>
+                                    </div>
+                                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/10 bg-cream-card text-xs font-bold text-ink dark:border-white/15 dark:bg-slate-800 dark:text-slate-100">
+                                        {initials}
+                                    </span>
+                                </button>
+
+                                {accountOpen && (
+                                    <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
+                                        <div className="flex items-center gap-3 border-b border-black/5 px-4 py-3.5 dark:border-white/10">
+                                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cream-card text-xs font-bold text-ink dark:bg-slate-800 dark:text-slate-100">
+                                                {initials}
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-bold">{user.name}</p>
+                                                <p className="truncate text-xs opacity-65 tabular-nums">
+                                                    {user.phone || user.email}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="p-1.5">
+                                            <Link
+                                                to="/account"
+                                                onClick={() => setAccountOpen(false)}
+                                                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-cream-card dark:hover:bg-slate-800"
+                                            >
+                                                <UserIcon className="h-4 w-4 opacity-70" />
+                                                <span>Thông tin cá nhân</span>
+                                            </Link>
+                                            <Link
+                                                to="/account/password"
+                                                onClick={() => setAccountOpen(false)}
+                                                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-cream-card dark:hover:bg-slate-800"
+                                            >
+                                                <LockIcon className="h-4 w-4 opacity-70" />
+                                                <span>Đổi mật khẩu</span>
+                                            </Link>
+                                        </div>
+
+                                        <div className="border-t border-black/5 px-4 py-3 dark:border-white/10">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="flex items-center gap-2.5 text-sm">
+                                                    <MoonIcon className="h-4 w-4 opacity-70" />
+                                                    <span>Chế độ tối</span>
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={theme === "dark"}
+                                                    onClick={toggleTheme}
+                                                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                                                        theme === "dark"
+                                                            ? "bg-pastel-green"
+                                                            : "bg-black/15 dark:bg-white/20"
+                                                    }`}
+                                                >
+                                                    <span
+                                                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                                            theme === "dark" ? "translate-x-6" : "translate-x-1"
+                                                        }`}
+                                                    />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-2 border-t border-black/5 p-2.5 dark:border-white/10">
+                                            {user.role === "tenant" && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setAccountOpen(false);
+                                                        setDeleteModalOpen(true);
+                                                    }}
+                                                    className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-50/70 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
+                                                >
+                                                    <TrashIcon className="h-4 w-4" />
+                                                    <span>Xóa tài khoản</span>
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={handleLogout}
+                                                className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-black/10 text-sm font-medium text-ink transition-colors hover:bg-cream-card dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800"
+                                            >
+                                                <LogoutIcon className="h-4 w-4" />
+                                                <span>Đăng xuất</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
                 </header>
 
                 <main
                     className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 ${
                         isOwnerDashboard
                             ? "desktop-fit:flex desktop-fit:min-h-0 desktop-fit:flex-col desktop-fit:overflow-hidden desktop-fit:py-4"
-                            : "lg:py-8"
+                            : "lg:py-6"
                     }`}
                 >
-                    <div
-                        className={
-                            isOwnerDashboard
-                                ? "mb-4 flex flex-wrap items-baseline justify-between gap-2 desktop-fit:mb-3 desktop-fit:h-9 desktop-fit:shrink-0 desktop-fit:items-center"
-                                : "mb-6"
-                        }
-                    >
-                        {isOwnerDashboard ? (
-                            <>
-                                <h1 className="text-xl font-bold tracking-tight">{pageTitle}</h1>
-                                <p className="text-sm opacity-70">Xin chào, {user.name}</p>
-                            </>
-                        ) : (
-                            <>
-                                <p className="text-sm opacity-70">Xin chào, {user.name}</p>
-                                <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{pageTitle}</h1>
-                            </>
-                        )}
-                    </div>
                     <Outlet />
                 </main>
             </div>
+
+            <DeleteAccountModal open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} />
         </div>
     );
 };

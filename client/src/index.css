@@ -24,8 +24,17 @@
         color: var(--color-ink);
     }
 
+    .dark {
+        color-scheme: dark;
+    }
+
     .dark body {
         background-color: #020617;
+        color: #f1f5f9;
+    }
+
+    .dark option {
+        background-color: #0f172a;
         color: #f1f5f9;
     }
 
