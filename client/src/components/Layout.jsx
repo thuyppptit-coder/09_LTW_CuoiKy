@@ -286,12 +286,12 @@ const Layout = () => {
                                 )}
                             </button>
                             <div className="min-w-0">
-                                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-ink/55 dark:text-slate-400">
-                                    Quản lý nhà trọ
-                                </p>
                                 <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">
-                                    {pageTitle}
+                                    Xin chào, {user.name}
                                 </h1>
+                                <p className="truncate text-xs font-medium text-ink/60 dark:text-slate-400">
+                                    {pageTitle}
+                                </p>
                             </div>
                         </div>
 
