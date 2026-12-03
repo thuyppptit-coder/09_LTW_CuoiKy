@@ -36,6 +36,7 @@ const OWNER_MENU = [
 
 const TENANT_MENU = [
     { to: "/tenant", label: "Phòng và hợp đồng", icon: RoomIcon, end: true },
+    { to: "/rooms", label: "Phòng trống", icon: HomeIcon },
     { to: "/tenant/invoices", label: "Hóa đơn", icon: InvoiceIcon },
     { to: "/tenant/repairs", label: "Sửa chữa", icon: RepairIcon },
 ];
