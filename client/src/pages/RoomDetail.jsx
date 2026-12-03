@@ -5,6 +5,7 @@ import Badge from "../components/Badge";
 import ContactForm from "../components/ContactForm";
 import Spinner from "../components/Spinner";
 import { ChevronLeftIcon } from "../components/Icons";
+import { formatMoney } from "../utils/format";
 
 const STATUS = {
     available: ["Trống", "green"],
@@ -63,7 +64,7 @@ const RoomDetail = () => {
                             <Badge color={color}>{label}</Badge>
                         </div>
                         <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-                            {Number(room.price).toLocaleString("vi-VN")} đ
+                            {formatMoney(room.price)}
                             <span className="text-base font-normal opacity-75">/tháng</span>
                         </p>
                         <p className="mt-2 text-sm opacity-80">
@@ -74,13 +75,14 @@ const RoomDetail = () => {
                     <section className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
                         <h2 className="mb-3 text-lg font-bold tracking-tight">Thông tin chi tiết</h2>
                         <dl>
-                            <Row label="Giá thuê">{Number(room.price).toLocaleString("vi-VN")} đ/tháng</Row>
+                            <Row label="Giá thuê">{formatMoney(room.price)}/tháng</Row>
+                            <Row label="Tiền cọc">{formatMoney(room.deposit ?? 0)}</Row>
                             <Row label="Diện tích">{room.area} m²</Row>
                             <Row label="Dãy trọ">{room.buildingId?.name}</Row>
                             <Row label="Địa chỉ">{room.buildingId?.address}</Row>
-                            <Row label="Giá điện">{Number(room.buildingId?.electricPrice).toLocaleString("vi-VN")} đ/số</Row>
-                            <Row label="Giá nước">{Number(room.buildingId?.waterPrice).toLocaleString("vi-VN")} đ/số</Row>
-                            <Row label="Phí dịch vụ">{Number(room.buildingId?.serviceFee).toLocaleString("vi-VN")} đ/tháng</Row>
+                            <Row label="Giá điện">{formatMoney(room.buildingId?.electricPrice)}/số</Row>
+                            <Row label="Giá nước">{formatMoney(room.buildingId?.waterPrice)}/số</Row>
+                            <Row label="Phí dịch vụ">{formatMoney(room.buildingId?.serviceFee)}/tháng</Row>
                         </dl>
 
                         {room.description && (

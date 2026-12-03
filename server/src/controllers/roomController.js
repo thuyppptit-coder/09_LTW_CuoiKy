@@ -83,8 +83,8 @@ export const createRoom = async (req, res, next) => {
     const { buildingId, name, price, deposit, area, description, images } = req.body;
 
     // Tiền cọc không bắt buộc, nhưng nếu nhập thì phải là số không âm
-    const hasDeposit = deposit !== undefined && deposit !== null && deposit !== "";
-    if (hasDeposit && (Number.isNaN(Number(deposit)) || Number(deposit) < 0)) {
+    const hasDeposit = deposit !== undefined && deposit !== null;
+    if (hasDeposit && (deposit === "" || !Number.isFinite(Number(deposit)) || Number(deposit) < 0)) {
       return res.status(400).json({ message: "Tiền cọc không hợp lệ" });
     }
 
@@ -105,11 +105,16 @@ export const createRoom = async (req, res, next) => {
 };
 
 export const updateRoom = async (req, res, next) => {
-  const { deposit } = req.body;
-if (deposit !== undefined && (Number.isNaN(Number(deposit)) || Number(deposit) < 0)) {
-  return res.status(400).json({ message: "Tiền cọc không hợp lệ" });
-}
   try {
+    const { deposit } = req.body;
+    if (
+      deposit !== undefined &&
+      deposit !== null &&
+      (deposit === "" || !Number.isFinite(Number(deposit)) || Number(deposit) < 0)
+    ) {
+      return res.status(400).json({ message: "Tiền cọc không hợp lệ" });
+    }
+
     if (req.body.status === "occupied") {
       return res
         .status(400)

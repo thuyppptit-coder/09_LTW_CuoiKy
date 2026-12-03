@@ -10,13 +10,14 @@ import InputField from "../../components/InputField";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { RoomIcon } from "../../components/Icons";
+import { formatMoney } from "../../utils/format";
 
 const STATUS = {
     available: ["Trống", "green"],
     occupied: ["Đang thuê", "yellow"],
     maintenance: ["Đang sửa", "red"],
 };
-const emptyForm = { buildingId: "", name: "", price: "", area: "", description: "", status: "available" };
+const emptyForm = { buildingId: "", name: "", price: "", deposit: "", area: "", description: "", status: "available" };
 const selectClass =
     "min-h-10 w-full rounded-xl border border-black/10 bg-white/70 px-4 py-2.5 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
 
@@ -50,6 +51,7 @@ const Rooms = () => {
             buildingId: r.buildingId?._id ?? "",
             name: r.name,
             price: r.price,
+            deposit: r.deposit ?? 0,
             area: r.area,
             description: r.description ?? "",
             status: r.status,
@@ -60,11 +62,26 @@ const Rooms = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.name.trim() || !form.buildingId || Number(form.price) < 0 || Number(form.area) < 1) {
-            setFormError("Nhập đủ dãy trọ, tên phòng, giá và diện tích (từ 1 m²)");
+        const price = Number(form.price);
+        const deposit = Number(form.deposit);
+        const area = Number(form.area);
+        if (
+            !form.name.trim() ||
+            !form.buildingId ||
+            form.price === "" ||
+            !Number.isFinite(price) ||
+            price < 0 ||
+            form.deposit === "" ||
+            !Number.isFinite(deposit) ||
+            deposit < 0 ||
+            form.area === "" ||
+            !Number.isFinite(area) ||
+            area < 1
+        ) {
+            setFormError("Nhập đủ dãy trọ, tên phòng, giá, tiền cọc và diện tích (từ 1 m²)");
             return;
         }
-        const body = { name: form.name, price: Number(form.price), area: Number(form.area), description: form.description };
+        const body = { name: form.name, price, deposit, area, description: form.description };
         try {
             if (editingId) {
                 if (form.status !== "occupied") body.status = form.status;
@@ -147,10 +164,7 @@ const Rooms = () => {
                                         Phòng {r.name}
                                     </Link>
                                     <p className="text-sm opacity-75 tabular-nums">
-                                        {r.buildingId?.name} · {r.area} m² ·{" "}
-                                        <span className="font-semibold opacity-100">
-                                            {Number(r.price).toLocaleString("vi-VN")} đ/tháng
-                                        </span>
+                                        {r.buildingId?.name} · {r.area} m² · {formatMoney(r.price)}/tháng · Cọc: {formatMoney(r.deposit ?? 0)}
                                     </p>
                                 </div>
                             </div>
@@ -187,6 +201,7 @@ const Rooms = () => {
                         )}
                         <InputField label="Tên phòng" name="name" value={form.name} onChange={handleChange} />
                         <InputField label="Giá thuê (đ/tháng)" name="price" type="number" min="0" value={form.price} onChange={handleChange} />
+                        <InputField label="Tiền cọc (đ)" name="deposit" type="number" min="0" value={form.deposit} onChange={handleChange} />
                         <InputField label="Diện tích (m²)" name="area" type="number" min="1" value={form.area} onChange={handleChange} />
                         <InputField label="Mô tả" name="description" value={form.description} onChange={handleChange} />
                         {editingId && form.status !== "occupied" && (

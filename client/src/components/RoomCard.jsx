@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "./Icons";
+import { formatMoney } from "../utils/format";
 
 const TONES = {
     pink: "bg-pastel-pink text-ink dark:bg-pink-300/70 dark:text-ink",
@@ -21,9 +22,10 @@ const RoomCard = ({ room, to, tone = "pink" }) => (
             </div>
 
             <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums">
-                {Number(room.price).toLocaleString("vi-VN")} đ
+                {formatMoney(room.price)}
                 <span className="text-sm font-normal opacity-75">/tháng</span>
             </p>
+            <p className="mt-2 text-sm font-medium tabular-nums">Tiền cọc: {formatMoney(room.deposit ?? 0)}</p>
 
             <div className="mt-4 space-y-1 text-sm">
                 {room.buildingId?.name && <p className="font-medium opacity-85">{room.buildingId.name}</p>}

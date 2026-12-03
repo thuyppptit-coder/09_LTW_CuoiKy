@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import api from '../services/api';
 import { fetchRooms } from '../features/rooms/roomSlice';
@@ -6,13 +6,12 @@ import { createContract, endContract, fetchContracts } from '../features/contrac
 import ContractCard from "../components/ContractCard";
 import Button from "../components/Button";
 import DateInput from "../components/DateInput";
+import { formatMoney } from "../utils/format";
 
 const fieldClass = "w-full rounded border border-gray-300 px-3 py-2 dark:border-gray-600 dark:bg-gray-800";
 const errorFieldClass = "border-red-500 dark:border-red-500";
 
 const emptyForm = { roomId: '', tenantId: '', startDate: '', endDate: '', deposit: '', rent: '' };
-
-const formatMoney = (n) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
 
 export default function OwnerContractsPage() {
   const dispatch = useDispatch();
@@ -45,7 +44,7 @@ export default function OwnerContractsPage() {
       ...prev,
       roomId,
       rent: room ? String(room.price ?? '') : '',
-      deposit: room && room.deposit != null ? String(room.deposit) : '',
+      deposit: room ? String(room.deposit ?? 0) : '',
     }));
     setErrors((prev) => ({ ...prev, roomId: undefined, rent: undefined, deposit: undefined }));
   };
@@ -60,8 +59,12 @@ export default function OwnerContractsPage() {
     if (form.startDate && form.endDate && form.endDate <= form.startDate) {
       next.endDate = 'Ngày hết hạn phải sau ngày bắt đầu';
     }
-    if (form.deposit !== '' && Number(form.deposit) < 0) next.deposit = 'Tiền cọc không được âm';
-    if (form.rent !== '' && Number(form.rent) <= 0) next.rent = 'Tiền thuê phải lớn hơn 0';
+    if (form.deposit === '' || !Number.isFinite(Number(form.deposit)) || Number(form.deposit) < 0) {
+      next.deposit = 'Nhập tiền cọc hợp lệ (từ 0 đ)';
+    }
+    if (form.rent === '' || !Number.isFinite(Number(form.rent)) || Number(form.rent) <= 0) {
+      next.rent = 'Nhập tiền thuê hợp lệ (lớn hơn 0 đ)';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -73,8 +76,8 @@ export default function OwnerContractsPage() {
     const result = await dispatch(
       createContract({
         ...form,
-        deposit: Number(form.deposit || 0),
-        rent: form.rent ? Number(form.rent) : undefined,
+        deposit: Number(form.deposit),
+        rent: Number(form.rent),
       })
     );
     if (createContract.fulfilled.match(result)) {
