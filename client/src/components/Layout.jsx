@@ -3,8 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import useOwnerNotifications from "../hooks/useOwnerNotifications";
-import Button from "./Button";
 import DeleteAccountModal from "./DeleteAccountModal";
+import GuestHeader from "./GuestHeader";
 import GuestFooter from "./GuestFooter";
 import {
     HomeIcon,
@@ -16,8 +16,6 @@ import {
     InvoiceIcon,
     RepairIcon,
     ContactIcon,
-    LoginIcon,
-    RegisterIcon,
     SunIcon,
     MoonIcon,
     LogoutIcon,
@@ -45,13 +43,6 @@ const TENANT_MENU = [
     { to: "/tenant/invoices", label: "Hóa đơn", icon: InvoiceIcon },
     { to: "/tenant/repairs", label: "Sửa chữa", icon: RepairIcon },
 ];
-
-const guestLinkClass = ({ isActive }) =>
-    `inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-        isActive
-            ? "bg-ink text-white dark:bg-cream dark:text-ink"
-            : "text-ink/80 hover:bg-black/5 hover:text-ink dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-    }`;
 
 const sidebarLinkClass = ({ isActive }) =>
     `flex min-h-10 items-center gap-3 rounded-full px-4 py-2.5 text-sm transition-colors ${
@@ -122,107 +113,25 @@ const Layout = () => {
         pathname === "/" ||
         pathname === "/rooms" ||
         pathname.startsWith("/rooms/") ||
+        pathname.startsWith("/buildings/") ||
         pathname === "/huong-dan" ||
         pathname === "/lien-he" ||
         isAuthPage;
 
-    const subNavLinkClass = ({ isActive }) =>
-        `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-            isActive
-                ? "bg-brand-soft font-semibold text-brand dark:bg-emerald-500/20 dark:text-emerald-300"
-                : "text-ink/75 hover:bg-black/5 hover:text-ink dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-        }`;
-
     if (!user || isPublicPage) {
-        const dashboardPath = user?.role === "owner" ? "/owner" : "/tenant";
-        const dashboardLabel = user?.role === "owner" ? "Khu vực chủ trọ" : "Khu vực người thuê";
-
         return (
             <div className="flex min-h-screen flex-col overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100">
-                <header className="sticky top-0 z-30 border-b border-black/5 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-slate-950/90">
-                    <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                        <Link to="/" className="flex items-center gap-2.5 focus-visible:outline-none">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white shadow-xs dark:bg-emerald-500 dark:text-ink">
-                                <BuildingIcon className="h-5 w-5" />
-                            </span>
-                            <div>
-                                <h1 className="text-base font-bold tracking-tight sm:text-lg">Quản lý nhà trọ</h1>
-                            </div>
-                        </Link>
-
-                        <nav aria-label="Tài khoản và giao diện" className="flex flex-wrap items-center gap-1.5">
-                            <NavLink to="/" end className={guestLinkClass}>
-                                <HomeIcon className="h-4 w-4" />
-                                <span className="hidden sm:inline">Trang chủ</span>
-                            </NavLink>
-                            {user ? (
-                                <>
-                                    <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-3.5 py-2 text-sm font-semibold text-ink dark:bg-slate-900 dark:text-slate-100">
-                                        <UserIcon className="h-4 w-4 opacity-70" />
-                                        <span className="max-w-[140px] truncate">{user.name}</span>
-                                    </span>
-                                    <NavLink
-                                        to={dashboardPath}
-                                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
-                                    >
-                                        <DashboardIcon className="h-4 w-4" />
-                                        <span>{dashboardLabel}</span>
-                                    </NavLink>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={handleLogout}
-                                        className="px-3.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
-                                    >
-                                        <LogoutIcon className="h-4 w-4" />
-                                        <span className="hidden sm:inline">Đăng xuất</span>
-                                    </Button>
-                                </>
-                            ) : (
-                                <>
-                                    <NavLink to="/login" className={guestLinkClass}>
-                                        <LoginIcon className="h-4 w-4" />
-                                        <span>Đăng nhập</span>
-                                    </NavLink>
-                                    <NavLink to="/register" className={guestLinkClass}>
-                                        <RegisterIcon className="h-4 w-4" />
-                                        <span>Đăng ký</span>
-                                    </NavLink>
-                                </>
-                            )}
-                            <Button
-                                variant="secondary"
-                                onClick={toggleTheme}
-                                aria-label="Đổi chế độ giao diện"
-                                className="px-3.5"
-                            >
-                                {theme === "light" ? <MoonIcon className="h-4 w-4" /> : <SunIcon className="h-4 w-4" />}
-                                <span className="hidden sm:inline">{theme === "light" ? "Tối" : "Sáng"}</span>
-                            </Button>
-                        </nav>
-                    </div>
-
-                    {!isAuthPage && (
-                        <div className="border-t border-black/5 bg-cream/70 dark:border-white/10 dark:bg-slate-900/70">
-                            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-                                <nav aria-label="Menu khách" className="flex items-center gap-1 overflow-x-auto">
-                                    <NavLink to="/rooms" className={subNavLinkClass}>
-                                        Tìm phòng trống
-                                    </NavLink>
-                                    <NavLink to="/huong-dan" className={subNavLinkClass}>
-                                        Cách thuê phòng
-                                    </NavLink>
-                                    <NavLink to="/lien-he" className={subNavLinkClass}>
-                                        Liên hệ
-                                    </NavLink>
-                                </nav>
-                            </div>
-                        </div>
-                    )}
-                </header>
+                <GuestHeader
+                    user={user}
+                    theme={theme}
+                    onToggleTheme={toggleTheme}
+                    onLogout={handleLogout}
+                />
 
                 <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
                     <Outlet />
                 </main>
+
                 {!isAuthPage && <GuestFooter />}
             </div>
         );
