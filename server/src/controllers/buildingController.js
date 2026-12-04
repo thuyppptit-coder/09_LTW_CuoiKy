@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Building from "../models/Building.js";
 import Room from "../models/Room.js";
 
@@ -5,11 +6,74 @@ const uploadedImages = (req) => (req.files || []).map((file) => file.path);
 
 export const getPublicBuildings = async (req, res, next) => {
   try {
-    const buildings = await Building.find()
-      .select("name address images ownerId")
+    const [buildings, roomStats] = await Promise.all([
+      Building.find()
+        .select("name address description electricPrice waterPrice serviceFee images ownerId")
+        .populate("ownerId", "name phone email")
+        .sort({ name: 1 })
+        .lean(),
+      Room.aggregate([
+        {
+          $group: {
+            _id: "$buildingId",
+            totalRooms: { $sum: 1 },
+            availableRooms: { $sum: { $cond: [{ $eq: ["$status", "available"] }, 1, 0] } },
+            minPrice: { $min: "$price" },
+            maxPrice: { $max: "$price" },
+            minArea: { $min: "$area" },
+            maxArea: { $max: "$area" },
+            roomImages: { $push: { $arrayElemAt: ["$images", 0] } },
+          },
+        },
+      ]),
+    ]);
+
+    const statsById = new Map(roomStats.map((item) => [String(item._id), item]));
+    res.json({
+      data: buildings.map((building) => {
+        const stats = statsById.get(String(building._id));
+        return {
+          ...building,
+          totalRooms: stats?.totalRooms || 0,
+          availableRooms: stats?.availableRooms || 0,
+          minPrice: stats?.minPrice ?? null,
+          maxPrice: stats?.maxPrice ?? null,
+          minArea: stats?.minArea ?? null,
+          maxArea: stats?.maxArea ?? null,
+          previewImages: (stats?.roomImages || []).filter(Boolean).slice(0, 4),
+        };
+      }),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getPublicBuildingById = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Dãy trọ không hợp lệ" });
+    }
+    const building = await Building.findById(req.params.id)
+      .select("name address description electricPrice waterPrice serviceFee images ownerId")
       .populate("ownerId", "name phone email")
-      .sort({ name: 1 });
-    res.json({ data: buildings });
+      .lean();
+    if (!building) {
+      return res.status(404).json({ message: "Không tìm thấy dãy trọ" });
+    }
+    const rooms = await Room.find({ buildingId: building._id })
+      .sort({ status: 1, name: 1 })
+      .lean();
+
+    res.json({
+      data: {
+        ...building,
+        totalRooms: rooms.length,
+        availableRooms: rooms.filter((r) => r.status === "available").length,
+        minPrice: rooms.length ? Math.min(...rooms.map((r) => r.price)) : null,
+        rooms,
+      },
+    });
   } catch (err) {
     next(err);
   }
