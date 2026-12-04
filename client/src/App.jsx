@@ -1,7 +1,10 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
+import GuestRoomsPage from "./pages/GuestRoomsPage";
+import HowToRentPage from "./pages/HowToRentPage";
+import ContactPage from "./pages/ContactPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { ProfilePage, ChangePasswordPage } from "./pages/Account";
@@ -15,7 +18,6 @@ import TenantInvoices from "./pages/tenant/Invoices";
 import TenantInvoiceDetail from "./pages/tenant/InvoiceDetail";
 import RoomDetail from "./pages/RoomDetail";
 import OwnerBuildings from "./pages/owner/Buildings";
-import OwnerRooms from "./pages/owner/Rooms";
 import OwnerContacts from "./pages/owner/Contacts";
 import OwnerContractsPage from "./pages/OwnerContractsPage";
 import OwnerInvoices from "./pages/owner/Invoices";
@@ -29,7 +31,10 @@ const App = () => (
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
+      <Route path="rooms" element={<GuestRoomsPage />} />
       <Route path="rooms/:id" element={<RoomDetail />} />
+      <Route path="huong-dan" element={<HowToRentPage />} />
+      <Route path="lien-he" element={<ContactPage />} />
 
       {/* Chỉ chủ trọ */}
       <Route element={<ProtectedRoute roles={["owner"]} />}>
@@ -37,7 +42,8 @@ const App = () => (
           <Route index element={<OwnerDashboard />} />
           <Route path="repairs" element={<OwnerRepairs />} />
           <Route path="buildings" element={<OwnerBuildings />} />
-          <Route path="rooms" element={<OwnerRooms />} />
+          <Route path="buildings/:buildingId" element={<OwnerBuildings />} />
+          <Route path="rooms" element={<Navigate to="/owner/buildings" replace />} />
           <Route path="rooms/:id" element={<RoomDetail />} />
           <Route path="contacts" element={<OwnerContacts />} />
           <Route path="contracts" element={<OwnerContractsPage />} />

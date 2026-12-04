@@ -1,5 +1,5 @@
 import { useAuth } from "../context/AuthContext";
-import GuestRoomsPage from "./GuestRoomsPage";
+import GuestLandingPage from "./GuestLandingPage";
 import Spinner from "../components/Spinner";
 
 const Home = () => {
@@ -13,7 +13,7 @@ const Home = () => {
         );
     }
 
-    return <GuestRoomsPage />;
+    return <GuestLandingPage />;
 };
 
 export default Home;

@@ -6,11 +6,30 @@ import Contract from "../models/Contract.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { calcInvoice } from "../utils/calcInvoice.js";
+import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DEFAULT_DUE_DAYS = 7; // MỚI: mặc định hạn trả = ngày phát hành + 7 ngày
 
 const toNumber = (value) =>
     value === undefined || value === null || value === "" ? NaN : Number(value);
+
+// MỚI: đọc hạn thanh toán từ client. Trống thì trả undefined, sai định dạng thì báo 400.
+const parseDueDate = (value) => {
+    if (value === undefined || value === null || value === "") return undefined;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        throw new AppError("Hạn thanh toán không hợp lệ", 400);
+    }
+    return date;
+};
+
+// MỚI: 0 giờ UTC hôm nay, khớp với chuỗi YYYY-MM-DD và formatDate(timeZone: "UTC")
+const startOfToday = () => {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    return d;
+};
 
 export const createInvoice = asyncHandler(async (req, res) => {
     const { roomId, month } = req.body;
@@ -20,6 +39,10 @@ export const createInvoice = asyncHandler(async (req, res) => {
     }
     if (!MONTH_REGEX.test(month || "")) {
         throw new AppError("Tháng phải có dạng YYYY-MM", 400);
+    }
+    const dueDate = parseDueDate(req.body.dueDate);
+    if (dueDate && dueDate < startOfToday()) {
+        throw new AppError("Hạn thanh toán không được trước hôm nay", 400);
     }
 
     const room = await Room.findById(roomId);
@@ -47,7 +70,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         throw new AppError("Chỉ số điện nước phải là số không âm", 400);
     }
 
-    const roomFee = contract.rent ?? room.price;
+    const roomFee = getEffectiveRent(contract, month) ?? room.price;
     const { electricPrice, waterPrice, serviceFee } = building;
 
     if (![electricPrice, waterPrice, serviceFee].every(Number.isFinite)) {
@@ -81,6 +104,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         waterFee,
         serviceFee,
         total,
+        dueDate, // MỚI
     });
 
     res.status(201).json({ invoice });
@@ -91,8 +115,8 @@ export const getInvoices = asyncHandler(async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
     const filter = {};
-    if (req.query.month) filter.month = req.query.month;
-    if (req.query.status) filter.status = req.query.status;
+    if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
+    if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
 
     const [invoices, total] = await Promise.all([
         Invoice.find(filter)
@@ -133,8 +157,11 @@ export const updateInvoice = asyncHandler(async (req, res) => {
         throw new AppError("Chỉ số điện nước phải là số không âm", 400);
     }
 
+    const contract = await Contract.findById(invoice.contractId);
+    const roomFee = (contract ? getEffectiveRent(contract, invoice.month) : undefined) ?? invoice.roomFee;
+
     const { electricFee, waterFee, total } = calcInvoice({
-        roomFee: invoice.roomFee,
+        roomFee,
         serviceFee: invoice.serviceFee,
         electricPrice: invoice.electricPrice,
         waterPrice: invoice.waterPrice,
@@ -144,7 +171,19 @@ export const updateInvoice = asyncHandler(async (req, res) => {
         waterNew,
     });
 
-    Object.assign(invoice, { electricOld, electricNew, waterOld, waterNew, electricFee, waterFee, total });
+    Object.assign(invoice, { roomFee, electricOld, electricNew, waterOld, waterNew, electricFee, waterFee, total });
+
+    // MỚI: cho đổi hoặc xóa hạn thanh toán khi hóa đơn còn là nháp
+    if (req.body?.dueDate === "" || req.body?.dueDate === null) {
+        invoice.dueDate = undefined;
+    } else {
+        const dueDate = parseDueDate(req.body?.dueDate);
+        if (dueDate && dueDate < startOfToday()) {
+            throw new AppError("Hạn thanh toán không được trước hôm nay", 400);
+        }
+        if (dueDate) invoice.dueDate = dueDate;
+    }
+
     await invoice.save();
 
     res.json({ invoice });
@@ -155,6 +194,14 @@ export const issueInvoice = asyncHandler(async (req, res) => {
         throw new AppError("id không hợp lệ", 400);
     }
 
+    // MỚI: hạn thanh toán do chủ trọ chọn (tùy chọn). Dùng req.body?. vì Express 5
+    // để req.body là undefined khi request không có nội dung.
+    const dueDate = parseDueDate(req.body?.dueDate);
+    const today = startOfToday();
+    if (dueDate && dueDate < today) {
+        throw new AppError("Hạn thanh toán không được trước ngày phát hành", 400);
+    }
+
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
 
@@ -162,8 +209,16 @@ export const issueInvoice = asyncHandler(async (req, res) => {
         throw new AppError("Chỉ phát hành được hóa đơn đang ở trạng thái nháp", 400);
     }
 
+    const issuedAt = new Date();
+    // MỚI: ưu tiên ngày chủ trọ gửi, rồi hạn đã lưu lúc tạo nháp (nếu chưa quá), cuối cùng là mặc định +7 ngày
+    const savedDueDate = invoice.dueDate && invoice.dueDate >= today ? invoice.dueDate : undefined;
+    const defaultDueDate = new Date(
+        Date.UTC(issuedAt.getUTCFullYear(), issuedAt.getUTCMonth(), issuedAt.getUTCDate() + DEFAULT_DUE_DAYS)
+    );
+
     invoice.status = "issued";
-    invoice.issuedAt = new Date();
+    invoice.issuedAt = issuedAt;
+    invoice.dueDate = dueDate ?? savedDueDate ?? defaultDueDate;
     await invoice.save();
     res.json({ invoice });
 });

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 import useFetch from "../../hooks/useFetch";
+import { useDebounce } from "../../hooks/useDebounce";
 import Button from "../../components/Button";
 import Badge from "../../components/Badge";
 import Modal from "../../components/Modal";
@@ -11,6 +12,10 @@ import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { RoomIcon } from "../../components/Icons";
 import { formatMoney } from "../../utils/format";
+import ImageUploader from "../../components/ImageUploader";
+import { imageUrl } from "../../utils/imageUrl";
+import heroImage from "../../assets/hero.png";
+import { createImageFormData } from "../../utils/imageFormData";
 
 const STATUS = {
     available: ["Trống", "green"],
@@ -21,19 +26,24 @@ const emptyForm = { buildingId: "", name: "", price: "", deposit: "", area: "", 
 const selectClass =
     "min-h-10 w-full rounded-xl border border-black/10 bg-white/70 px-4 py-2.5 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
 
-const Rooms = () => {
+const Rooms = ({ buildingId: selectedBuildingId = "" }) => {
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 350);
     const [form, setForm] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [formError, setFormError] = useState("");
+    const [imageError, setImageError] = useState("");
     const [actionError, setActionError] = useState("");
 
     const path = useMemo(() => {
         const q = new URLSearchParams({ page, limit: 8 });
         if (status) q.set("status", status);
+        if (selectedBuildingId) q.set("buildingId", selectedBuildingId);
+        if (debouncedSearch.trim()) q.set("q", debouncedSearch.trim());
         return `/rooms?${q}`;
-    }, [page, status]);
+    }, [page, status, selectedBuildingId, debouncedSearch]);
 
     const { data, loading, error, refetch } = useFetch(path);
     const { data: buildingData } = useFetch("/buildings");
@@ -42,8 +52,14 @@ const Rooms = () => {
 
     const openCreate = () => {
         setEditingId(null);
-        setForm({ ...emptyForm, buildingId: buildings[0]?._id ?? "" });
+        setForm({
+            ...emptyForm,
+            buildingId: selectedBuildingId || buildings[0]?._id || "",
+            images: [],
+            newImages: [],
+        });
         setFormError("");
+        setImageError("");
     };
     const openEdit = (r) => {
         setEditingId(r._id);
@@ -55,8 +71,11 @@ const Rooms = () => {
             area: r.area,
             description: r.description ?? "",
             status: r.status,
+            images: r.images ?? [],
+            newImages: [],
         });
         setFormError("");
+        setImageError("");
     };
     const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
@@ -81,13 +100,16 @@ const Rooms = () => {
             setFormError("Nhập đủ dãy trọ, tên phòng, giá, tiền cọc và diện tích (từ 1 m²)");
             return;
         }
-        const body = { name: form.name, price, deposit, area, description: form.description };
+        if (imageError) return;
+        const values = { name: form.name, price, deposit, area, description: form.description };
+        const body = createImageFormData(values, form.newImages);
         try {
             if (editingId) {
-                if (form.status !== "occupied") body.status = form.status;
-                await api(`/rooms/${editingId}`, { method: "PUT", body });
+                if (form.status !== "occupied") body.append("status", form.status);
+                await api(`/rooms/${editingId}`, { method: "PUT", body, isFormData: true });
             } else {
-                await api("/rooms", { method: "POST", body: { ...body, buildingId: form.buildingId } });
+                body.append("buildingId", form.buildingId);
+                await api("/rooms", { method: "POST", body, isFormData: true });
             }
             setForm(null);
             refetch();
@@ -97,6 +119,7 @@ const Rooms = () => {
     };
 
     const handleDelete = async (room) => {
+        if (!room.canDelete) return;
         if (!window.confirm(`Xóa phòng ${room.name}?`)) return;
         setActionError("");
         try {
@@ -111,6 +134,20 @@ const Rooms = () => {
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="roomSearch" className="text-sm font-medium opacity-75">
+                        Tìm phòng:
+                    </label>
+                    <input
+                        id="roomSearch"
+                        type="search"
+                        value={search}
+                        onChange={(event) => {
+                            setSearch(event.target.value);
+                            setPage(1);
+                        }}
+                        placeholder="Nhập tên phòng"
+                        className={selectClass}
+                    />
                     <label htmlFor="statusFilter" className="text-sm font-medium opacity-75">
                         Trạng thái:
                     </label>
@@ -153,6 +190,15 @@ const Rooms = () => {
                             className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-cream-card p-5 dark:bg-slate-900"
                         >
                             <div className="flex items-center gap-3.5">
+                                <img
+                                    src={r.images?.[0] ? imageUrl(r.images[0]) : heroImage}
+                                    alt={`Phòng ${r.name}`}
+                                    onError={(event) => {
+                                        event.currentTarget.onerror = null;
+                                        event.currentTarget.src = heroImage;
+                                    }}
+                                    className="h-14 w-16 shrink-0 rounded-xl object-cover"
+                                />
                                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
                                     <RoomIcon className="h-5 w-5" />
                                 </span>
@@ -171,7 +217,24 @@ const Rooms = () => {
                             <div className="flex flex-wrap items-center gap-2">
                                 <Badge color={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>
                                 <Button variant="secondary" onClick={() => openEdit(r)}>Sửa</Button>
-                                <Button variant="danger" onClick={() => handleDelete(r)}>Xóa</Button>
+                                <details className="relative">
+                                    <summary className="min-h-10 cursor-pointer list-none rounded-xl border border-black/10 px-4 py-2 text-sm font-medium dark:border-white/10">
+                                        Thao tác khác
+                                    </summary>
+                                    <div className="absolute right-0 z-10 mt-2 w-56 rounded-2xl border border-black/10 bg-white p-3 shadow-lg dark:border-white/10 dark:bg-slate-900">
+                                        <Button
+                                            variant="danger"
+                                            onClick={() => handleDelete(r)}
+                                            disabled={!r.canDelete}
+                                            title={r.deleteBlockReason || ""}
+                                        >
+                                            Xóa phòng
+                                        </Button>
+                                        {!r.canDelete && (
+                                            <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">{r.deleteBlockReason}</p>
+                                        )}
+                                    </div>
+                                </details>
                             </div>
                         </li>
                     ))}
@@ -183,7 +246,7 @@ const Rooms = () => {
             <Modal open={!!form} title={editingId ? "Sửa phòng" : "Thêm phòng"} onClose={() => setForm(null)}>
                 {form && (
                     <form onSubmit={handleSubmit} noValidate>
-                        {!editingId && (
+                        {!selectedBuildingId && !editingId && (
                             <div className="mb-4">
                                 <label htmlFor="buildingId" className="mb-1.5 block text-sm font-medium text-ink/80 dark:text-slate-200">
                                     Dãy trọ
@@ -199,11 +262,22 @@ const Rooms = () => {
                                 </select>
                             </div>
                         )}
+                        {selectedBuildingId && (
+                            <p className="mb-4 text-sm opacity-75">Dãy trọ đã chọn sẵn.</p>
+                        )}
                         <InputField label="Tên phòng" name="name" value={form.name} onChange={handleChange} />
                         <InputField label="Giá thuê (đ/tháng)" name="price" type="number" min="0" value={form.price} onChange={handleChange} />
                         <InputField label="Tiền cọc (đ)" name="deposit" type="number" min="0" value={form.deposit} onChange={handleChange} />
                         <InputField label="Diện tích (m²)" name="area" type="number" min="1" value={form.area} onChange={handleChange} />
                         <InputField label="Mô tả" name="description" value={form.description} onChange={handleChange} />
+                        <ImageUploader
+                            existingImages={form.images}
+                            files={form.newImages}
+                            onChange={(newImages) => setForm((prev) => ({ ...prev, newImages }))}
+                            onError={setImageError}
+                            label="Ảnh phòng (tối đa 3 ảnh, 2MB/ảnh)"
+                        />
+                        {imageError && <p className="mb-4 text-sm text-rose-600 dark:text-rose-400">{imageError}</p>}
                         {editingId && form.status !== "occupied" && (
                             <div className="mb-4">
                                 <label htmlFor="roomStatus" className="mb-1.5 block text-sm font-medium text-ink/80 dark:text-slate-200">
