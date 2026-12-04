@@ -3,6 +3,7 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 import { formatMonth } from "../utils/format";
 
 const MIN_YEAR = 2020;
+const MAX_YEAR = 2100;
 const MONTHS = Array.from({ length: 12 }, (_, idx) => idx + 1);
 
 const getTodayParts = () => {
@@ -23,7 +24,7 @@ const parseMonthValue = (value, fallback) => {
 
 const MonthPicker = ({ id = "month-picker", value, onChange }) => {
     const today = getTodayParts();
-    const maxYear = Math.max(today.year, MIN_YEAR);
+    const isSpecificMonth = /^(\d{4})-(0[1-9]|1[0-2])$/.test(value || "");
     const parsed = parseMonthValue(value, today);
 
     const [open, setOpen] = useState(false);
@@ -32,7 +33,7 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
     const containerRef = useRef(null);
 
     const numericYear = /^\d{4}$/.test(yearInput) ? Number(yearInput) : NaN;
-    const isValidYear = Number.isInteger(numericYear) && numericYear >= MIN_YEAR && numericYear <= maxYear;
+    const isValidYear = Number.isInteger(numericYear) && numericYear >= MIN_YEAR && numericYear <= MAX_YEAR;
 
     useEffect(() => {
         if (!open) return undefined;
@@ -61,7 +62,7 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
     };
 
     const updateYearValue = (nextYear) => {
-        const clamped = Math.min(Math.max(nextYear, MIN_YEAR), maxYear);
+        const clamped = Math.min(Math.max(nextYear, MIN_YEAR), MAX_YEAR);
         setYearInput(String(clamped));
         setYearError("");
     };
@@ -70,25 +71,19 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
         const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
         setYearInput(digits);
         if (digits.length < 4) {
-            setYearError(`Nhập đủ 4 chữ số (${MIN_YEAR} – ${maxYear})`);
+            setYearError(`Nhập đủ 4 chữ số (từ ${MIN_YEAR} trở đi)`);
             return;
         }
         const y = Number(digits);
-        if (y < MIN_YEAR || y > maxYear) {
-            setYearError(`Chỉ chọn năm từ ${MIN_YEAR} đến ${maxYear}`);
+        if (y < MIN_YEAR || y > MAX_YEAR) {
+            setYearError(`Chỉ chọn năm từ ${MIN_YEAR} trở đi`);
             return;
         }
         setYearError("");
     };
 
-    const isMonthDisabled = (m) => {
-        if (!isValidYear) return true;
-        if (numericYear === today.year && m > today.month) return true;
-        return false;
-    };
-
     const handleSelectMonth = (m) => {
-        if (isMonthDisabled(m)) return;
+        if (!isValidYear) return;
         onChange(toMonthValue(numericYear, m));
         setOpen(false);
     };
@@ -111,7 +106,7 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
                 className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-black/10 bg-white/70 px-3.5 py-2 text-sm font-medium text-ink tabular-nums transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:hover:bg-slate-900 dark:focus:ring-white/20"
             >
                 <CalendarIcon className="h-4 w-4 shrink-0 opacity-70" />
-                <span>{formatMonth(value)}</span>
+                <span>{isSpecificMonth ? formatMonth(value) : "Chọn tháng"}</span>
             </button>
 
             {open && (
@@ -142,7 +137,7 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
                                 maxLength={4}
                                 value={yearInput}
                                 onChange={handleYearInputChange}
-                                placeholder={`${MIN_YEAR}–${maxYear}`}
+                                placeholder={`Từ ${MIN_YEAR}`}
                                 aria-label="Nhập năm"
                                 className={`h-9 w-20 rounded-xl border bg-cream/60 px-2.5 text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:ring-2 dark:bg-slate-950/70 dark:text-slate-100 ${
                                     yearError
@@ -155,7 +150,7 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
                         <button
                             type="button"
                             onClick={() => updateYearValue((isValidYear ? numericYear : parsed.year) + 1)}
-                            disabled={isValidYear && numericYear >= maxYear}
+                            disabled={isValidYear && numericYear >= MAX_YEAR}
                             aria-label="Năm sau"
                             className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-black/10 text-ink transition-colors hover:bg-cream-card disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800"
                         >
@@ -171,13 +166,13 @@ const MonthPicker = ({ id = "month-picker", value, onChange }) => {
 
                     <div className="grid grid-cols-3 gap-1.5">
                         {MONTHS.map((m) => {
-                            const disabled = isMonthDisabled(m);
-                            const selected = isValidYear && numericYear === parsed.year && m === parsed.month;
+                            const selected =
+                                isSpecificMonth && isValidYear && numericYear === parsed.year && m === parsed.month;
                             return (
                                 <button
                                     key={m}
                                     type="button"
-                                    disabled={disabled}
+                                    disabled={!isValidYear}
                                     onClick={() => handleSelectMonth(m)}
                                     className={`min-h-9 cursor-pointer rounded-xl px-2 py-1.5 text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                                         selected

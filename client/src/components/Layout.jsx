@@ -25,6 +25,7 @@ import {
     UserIcon,
     LockIcon,
     TrashIcon,
+    ChevronRightIcon,
 } from "./Icons";
 
 const OWNER_MENU = [
@@ -144,16 +145,17 @@ const Layout = () => {
                             </NavLink>
                             {user ? (
                                 <>
-                                    <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-3.5 py-2 text-sm font-semibold text-ink dark:bg-slate-900 dark:text-slate-100">
-                                        <UserIcon className="h-4 w-4 opacity-70" />
-                                        <span className="max-w-[140px] truncate">{user.name}</span>
-                                    </span>
                                     <NavLink
                                         to={dashboardPath}
-                                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                        title={`Vào ${dashboardLabel.toLowerCase()}`}
+                                        aria-label={`${user.name} — Vào ${dashboardLabel.toLowerCase()}`}
+                                        className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-black/10 bg-pastel-blue/75 py-1 pr-3 pl-1.5 text-sm font-semibold text-ink transition-all hover:bg-pastel-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 dark:border-blue-300/30 dark:bg-blue-300/25 dark:text-slate-100 dark:hover:bg-blue-300/35"
                                     >
-                                        <DashboardIcon className="h-4 w-4" />
-                                        <span>{dashboardLabel}</span>
+                                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/80 text-[11px] font-bold text-ink dark:bg-slate-900 dark:text-slate-100">
+                                            {getInitials(user.name)}
+                                        </span>
+                                        <span className="max-w-[140px] truncate">{user.name}</span>
+                                        <ChevronRightIcon className="h-4 w-4 shrink-0 opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
                                     </NavLink>
                                     <Button
                                         variant="secondary"

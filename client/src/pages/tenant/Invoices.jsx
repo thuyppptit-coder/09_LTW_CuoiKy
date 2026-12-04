@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import useFetch from "../../hooks/useFetch";
 import Badge from "../../components/Badge";
+import Button from "../../components/Button";
 import Pagination from "../../components/Pagination";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
@@ -25,6 +26,8 @@ const Invoices = () => {
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
 
+    const isAllMonths = month === "all";
+
     const path = useMemo(() => {
         const query = new URLSearchParams({ page, limit: 6, month });
         if (status) query.set("status", status);
@@ -34,6 +37,11 @@ const Invoices = () => {
     const { data, loading, error } = useFetch(path);
     const invoices = data?.invoices ?? [];
     const availableMonths = data?.months ?? [];
+
+    const handleShowAll = () => {
+        setMonth("all");
+        setPage(1);
+    };
 
     return (
         <div className="space-y-5">
@@ -52,6 +60,14 @@ const Invoices = () => {
                             }}
                         />
                     </div>
+
+                    <Button
+                        variant={isAllMonths ? "primary" : "secondary"}
+                        onClick={handleShowAll}
+                        className="px-4"
+                    >
+                        Tất cả hóa đơn
+                    </Button>
 
                     <div className="flex items-center gap-2">
                         <label htmlFor="status" className="text-sm font-medium opacity-75">
@@ -75,7 +91,10 @@ const Invoices = () => {
                 </div>
 
                 <p className="text-xs font-medium opacity-70">
-                    Đang xem: <span className="font-semibold">{formatMonth(month)}</span>
+                    Đang xem:{" "}
+                    <span className="font-semibold">
+                        {isAllMonths ? "Tất cả hóa đơn" : formatMonth(month)}
+                    </span>
                 </p>
             </div>
 
@@ -90,11 +109,20 @@ const Invoices = () => {
             ) : invoices.length === 0 ? (
                 <EmptyState
                     icon={<InvoiceIcon className="h-6 w-6" />}
-                    title={`Không có hóa đơn cho ${formatMonth(month)}.`}
+                    title={
+                        isAllMonths
+                            ? "Chưa có hóa đơn nào."
+                            : `Không có hóa đơn cho ${formatMonth(month)}.`
+                    }
                     description={
-                        availableMonths.length > 0
-                            ? `Bấm biểu tượng lịch để chọn tháng khác (gần nhất có hóa đơn: ${formatMonth(availableMonths[0])}).`
+                        !isAllMonths && availableMonths.length > 0
+                            ? `Bấm biểu tượng lịch để chọn tháng khác (gần nhất có hóa đơn: ${formatMonth(availableMonths[0])}) hoặc xem toàn bộ hóa đơn hiện có.`
                             : undefined
+                    }
+                    action={
+                        !isAllMonths && availableMonths.length > 0 ? (
+                            <Button onClick={handleShowAll}>Xem tất cả hóa đơn</Button>
+                        ) : null
                     }
                 />
             ) : (
