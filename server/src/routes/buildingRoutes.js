@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getBuildings,
   getPublicBuildings,
+  getPublicBuildingById,
   createBuilding,
   updateBuilding,
   deleteBuilding,
@@ -13,6 +14,7 @@ import upload from "../middleware/upload.js";
 const router = Router();
 
 router.get("/public", optionalAuth, getPublicBuildings);
+router.get("/public/:id", optionalAuth, getPublicBuildingById);
 router.use(protect, authorize("owner"));
 router.get("/", getBuildings);
 router.post("/", upload.array("images", 3), createBuilding);

@@ -12,7 +12,7 @@ import { BuildingIcon } from "../../components/Icons";
 import { formatMoney } from "../../utils/format";
 import { createImageFormData } from "../../utils/imageFormData";
 import { imageUrl } from "../../utils/imageUrl";
-import heroImage from "../../assets/hero.png";
+import heroImage from "../../assets/hero.jpg";
 
 const ICON_TONES = [
     "bg-pastel-pink text-ink dark:bg-pink-300/70",

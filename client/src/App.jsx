@@ -3,6 +3,7 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import GuestRoomsPage from "./pages/GuestRoomsPage";
+import BuildingDetailPage from "./pages/BuildingDetailPage";
 import HowToRentPage from "./pages/HowToRentPage";
 import ContactPage from "./pages/ContactPage";
 import Login from "./pages/Login";
@@ -32,6 +33,7 @@ const App = () => (
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
       <Route path="rooms" element={<GuestRoomsPage />} />
+      <Route path="buildings/:id" element={<BuildingDetailPage />} />
       <Route path="rooms/:id" element={<RoomDetail />} />
       <Route path="huong-dan" element={<HowToRentPage />} />
       <Route path="lien-he" element={<ContactPage />} />

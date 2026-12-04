@@ -79,7 +79,7 @@ const Register = () => {
                     </li>
                     <li className="flex items-center gap-3">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ink dark:bg-cream" />
-                        <span>Gửi yêu cầu sửa chữa kèm ảnh trực tiếp tới chủ trọ</span>
+                        <span>Gửi yêu cầu sửa chữa kèm ảnh trực tiếp để chúng tôi xử lý kịp thời</span>
                     </li>
                 </ul>
             </section>

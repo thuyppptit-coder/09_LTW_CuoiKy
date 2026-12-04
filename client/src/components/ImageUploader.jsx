@@ -1,5 +1,5 @@
 import { imageUrl } from "../utils/imageUrl";
-import heroImage from "../assets/hero.png";
+import heroImage from "../assets/hero.jpg";
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];

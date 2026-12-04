@@ -14,7 +14,7 @@ import { RoomIcon } from "../../components/Icons";
 import { formatMoney } from "../../utils/format";
 import ImageUploader from "../../components/ImageUploader";
 import { imageUrl } from "../../utils/imageUrl";
-import heroImage from "../../assets/hero.png";
+import heroImage from "../../assets/hero.jpg";
 import { createImageFormData } from "../../utils/imageFormData";
 
 const STATUS = {
