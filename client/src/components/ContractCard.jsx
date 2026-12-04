@@ -31,9 +31,9 @@ const ContractCard = ({ contract, onEnd, onEditRent }) => {
     const currentRent = getCurrentRent(contract);
 
     return (
-        <li className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-cream-card p-5 dark:bg-slate-900">
+        <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-cream-card p-5 dark:bg-slate-900">
             <div className="flex min-w-0 items-center gap-3.5">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
                     <ContractIcon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
