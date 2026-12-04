@@ -33,7 +33,9 @@ export const validateContractDates = (startValue, endValue) => {
 
     const today = new Date();
     const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-    if (start > addMonths(todayUtc, 12)) {
+    if (start < todayUtc) {
+        errors.startDate = "Ngày bắt đầu hợp đồng không được trong quá khứ";
+    } else if (start > addMonths(todayUtc, 12)) {
         errors.startDate = "Ngày bắt đầu không được cách hôm nay quá 1 năm";
     }
     if (end < addMonths(start, 1)) {
