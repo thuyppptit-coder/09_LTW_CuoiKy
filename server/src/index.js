@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import User from "./models/User.js";
+import { ensureDefaultImages } from "./seed/defaultImages.js";
 import authRoutes from "./routes/authRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 import repairRoutes from "./routes/repairRoutes.js";
@@ -49,6 +50,7 @@ connectDB().then(async () => {
         { role: "owner", name: /^chủ trọ demo$/i },
         { $set: { name: "Chủ trọ" } }
     );
+    await ensureDefaultImages();
     try {
         await expirePastContracts();
     } catch (error) {
