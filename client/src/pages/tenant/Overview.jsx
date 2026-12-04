@@ -7,8 +7,9 @@ import EmptyState from "../../components/EmptyState";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
-import { RoomIcon, ContractIcon, WalletIcon, HomeIcon } from "../../components/Icons";
+import { RoomIcon, ContractIcon, WalletIcon, HomeIcon, InvoiceIcon } from "../../components/Icons";
 import { formatMoney, formatDate } from "../../utils/format";
+import { imageUrl } from "../../utils/imageUrl";
 
 const Row = ({ label, children }) => (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 py-3 last:border-b-0 dark:border-white/10">
@@ -65,7 +66,7 @@ const Overview = () => {
                 action={
                     <Link
                         to="/"
-                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-5 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                     >
                         <HomeIcon className="h-4 w-4" />
                         <span>Xem phòng tại Trang chủ</span>
@@ -77,6 +78,7 @@ const Overview = () => {
 
     const totalRent = contracts.reduce((sum, c) => sum + Number(c.rent || 0), 0);
     const totalDeposit = contracts.reduce((sum, c) => sum + Number(c.deposit || 0), 0);
+    const totalUnpaidInvoices = (unpaidData?.invoices ?? []).length;
     const roomNames = contracts.map((c) => c.roomId?.name).filter(Boolean).join(", ");
 
     return (
@@ -87,40 +89,66 @@ const Overview = () => {
                 </p>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-3xl bg-pastel-pink p-6 text-ink dark:bg-pink-300/70 dark:text-ink">
+            <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-3xl border border-black/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900">
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium opacity-75">
-                            {contracts.length > 1 ? "Tổng tiền thuê hàng tháng" : "Tiền thuê hàng tháng"}
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
+                            {contracts.length > 1 ? "Tổng tiền thuê / tháng" : "Tiền thuê hàng tháng"}
                         </p>
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/55 text-ink">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
                             <WalletIcon className="h-4 w-4" />
                         </span>
                     </div>
-                    <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                    <p className="mt-3 text-2xl font-extrabold tracking-tight text-brand tabular-nums sm:text-3xl dark:text-emerald-400">
                         {formatMoney(totalRent)}
                     </p>
-                    <p className="mt-1 text-xs opacity-70">
+                    <p className="mt-1 text-xs text-ink/65 dark:text-slate-400">
                         {contracts.length} phòng đang thuê{roomNames ? ` (${roomNames})` : ""}
                     </p>
                 </div>
 
-                <div className="rounded-3xl bg-pastel-yellow p-6 text-ink dark:bg-yellow-300/70 dark:text-ink">
+                <div className="rounded-3xl border border-black/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900">
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium opacity-75">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
                             {contracts.length > 1 ? "Tổng tiền cọc" : "Tiền cọc"}
                         </p>
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/55 text-ink">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                             <ContractIcon className="h-4 w-4" />
                         </span>
                     </div>
-                    <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                    <p className="mt-3 text-2xl font-extrabold tracking-tight text-ink tabular-nums sm:text-3xl dark:text-white">
                         {formatMoney(totalDeposit)}
                     </p>
-                    <p className="mt-1 text-xs opacity-70">
+                    <p className="mt-1 text-xs text-ink/65 dark:text-slate-400">
                         {contracts.length} hợp đồng đang hiệu lực
                     </p>
                 </div>
+
+                <Link
+                    to="/tenant/invoices"
+                    className="group rounded-3xl border border-black/10 bg-white p-5 shadow-xs transition-all hover:border-brand/35 hover:shadow-md dark:border-white/10 dark:bg-slate-900 dark:hover:border-emerald-400/35"
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
+                            Hóa đơn cần thanh toán
+                        </p>
+                        <span
+                            className={`inline-flex h-9 w-9 items-center justify-center rounded-2xl ${
+                                totalUnpaidInvoices > 0
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                                    : "bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300"
+                            }`}
+                        >
+                            <InvoiceIcon className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <p className="mt-3 text-2xl font-extrabold tracking-tight text-ink tabular-nums sm:text-3xl dark:text-white">
+                        {unpaidLoading ? "—" : `${totalUnpaidInvoices} hóa đơn`}
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-brand group-hover:underline dark:text-emerald-400">
+                        {totalUnpaidInvoices > 0 ? "Xem chi tiết hóa đơn →" : "Đã thanh toán đầy đủ →"}
+                    </p>
+                </Link>
             </div>
 
             <div className="space-y-5">
@@ -147,13 +175,22 @@ const Overview = () => {
                             )}
 
                             <div className="grid gap-6 md:grid-cols-2">
-                                <section className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
-                                    <div className="mb-3 flex items-center gap-3">
-                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-pastel-blue text-ink dark:bg-blue-300/60">
+                                <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
+                                    <div className="mb-4 flex items-center gap-3">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
                                             <RoomIcon className="h-5 w-5" />
                                         </span>
-                                        <h3 className="text-xl font-bold tracking-tight">Phòng đang thuê</h3>
+                                        <h3 className="text-lg font-bold tracking-tight">Phòng đang thuê</h3>
                                     </div>
+                                    {room?.images?.[0] && (
+                                        <img
+                                            src={imageUrl(room.images[0], 600)}
+                                            alt={`Phòng ${room.name}`}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="mb-4 h-40 w-full rounded-2xl object-cover"
+                                        />
+                                    )}
                                     {room ? (
                                         <dl>
                                             <Row label="Phòng">{room.name}</Row>
@@ -166,14 +203,14 @@ const Overview = () => {
                                     )}
                                 </section>
 
-                                <section className="flex flex-col justify-between rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
+                                <section className="flex flex-col justify-between rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
                                     <div>
-                                        <div className="mb-3 flex items-center justify-between gap-3">
+                                        <div className="mb-4 flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-3">
-                                                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-pastel-pink text-ink dark:bg-pink-300/70">
+                                                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
                                                     <ContractIcon className="h-5 w-5" />
                                                 </span>
-                                                <h3 className="text-xl font-bold tracking-tight">Hợp đồng</h3>
+                                                <h3 className="text-lg font-bold tracking-tight">Hợp đồng</h3>
                                             </div>
                                             {contracts.length === 1 && <Badge color="green">Đang hiệu lực</Badge>}
                                         </div>
@@ -196,7 +233,7 @@ const Overview = () => {
                                                 <div className="flex items-center gap-2">
                                                     <Link
                                                         to="/tenant/invoices"
-                                                        className="inline-flex min-h-9 items-center rounded-full bg-ink px-4 py-1.5 text-xs font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                                        className="inline-flex min-h-9 items-center rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                                                     >
                                                         Xem hóa đơn
                                                     </Link>

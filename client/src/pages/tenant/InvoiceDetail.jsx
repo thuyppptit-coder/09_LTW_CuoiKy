@@ -41,11 +41,11 @@ const InvoiceDetail = () => {
     if (loading && !inv) return <Spinner />;
     if (error && !inv) {
         return (
-            <div className="rounded-3xl bg-cream-card p-6 dark:bg-slate-900">
+            <div className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
                 <p className="mb-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>
                 <Link
                     to="/tenant/invoices"
-                    className="inline-flex min-h-10 items-center rounded-full bg-ink px-5 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                    className="inline-flex min-h-10 items-center rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                 >
                     Quay lại danh sách
                 </Link>
@@ -79,22 +79,24 @@ const InvoiceDetail = () => {
             <div>
                 <Link
                     to="/tenant/invoices"
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-4 py-2 text-sm font-medium transition-colors hover:opacity-80 dark:bg-slate-900"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-brand shadow-xs transition-colors hover:bg-brand-soft dark:border-white/10 dark:bg-slate-900 dark:text-emerald-400"
                 >
                     <ChevronLeftIcon className="h-4 w-4" />
                     <span>Danh sách hóa đơn</span>
                 </Link>
             </div>
 
-            <article className="overflow-hidden rounded-3xl bg-cream-card dark:bg-slate-900">
-                <header className="bg-pastel-blue p-6 text-ink dark:bg-blue-300/60 dark:text-ink">
+            <article className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-xs dark:border-white/10 dark:bg-slate-900">
+                <header className="border-b border-black/5 bg-gradient-to-br from-white via-cream to-brand-soft/80 p-6 text-ink dark:border-white/10 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 dark:text-slate-100">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Biên nhận hóa đơn</p>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-brand dark:text-emerald-400">
+                                Biên nhận hóa đơn
+                            </p>
                             <h2 className="mt-1 text-2xl font-bold tracking-tight">
                                 Hóa đơn {formatMonth(inv.month)}
                             </h2>
-                            <p className="mt-0.5 text-sm opacity-80">
+                            <p className="mt-0.5 text-sm text-ink/70 dark:text-slate-300">
                                 Phòng {inv.roomId?.name || "—"}
                                 {inv.roomId?.buildingId?.name ? ` · ${inv.roomId.buildingId.name}` : ""}
                             </p>
@@ -102,7 +104,7 @@ const InvoiceDetail = () => {
                         <Badge color={INVOICE_COLORS[inv.status]}>{INVOICE_LABELS[inv.status]}</Badge>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium opacity-80">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-ink/75 dark:text-slate-300">
                         <span>
                             Hạn thanh toán:{" "}
                             <strong className="tabular-nums">
@@ -116,9 +118,9 @@ const InvoiceDetail = () => {
                         )}
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-black/10 pt-4">
-                        <span className="text-sm font-medium opacity-75">Tổng thanh toán</span>
-                        <span className="text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                    <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-black/10 pt-4 dark:border-white/10">
+                        <span className="text-sm font-medium text-ink/75 dark:text-slate-300">Tổng thanh toán</span>
+                        <span className="text-3xl font-extrabold tracking-tight text-brand tabular-nums sm:text-4xl dark:text-emerald-400">
                             {formatMoney(inv.total)}
                         </span>
                     </div>
@@ -158,7 +160,7 @@ const InvoiceDetail = () => {
                     </div>
 
                     {inv.status === "paid" && (
-                        <div className="rounded-2xl bg-pastel-green/25 p-4 text-sm text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-200">
+                        <div className="rounded-2xl bg-brand-soft/80 p-4 text-sm text-brand dark:bg-emerald-500/20 dark:text-emerald-200">
                             <p className="font-semibold">Hóa đơn đã được thanh toán</p>
                             {inv.paidAt && (
                                 <p className="mt-1 text-xs opacity-80 tabular-nums">

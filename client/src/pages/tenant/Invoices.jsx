@@ -19,7 +19,7 @@ const getCurrentMonth = () => {
 };
 
 const selectClass =
-    "min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
+    "min-h-10 rounded-xl border border-black/10 bg-cream/60 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-emerald-400/25";
 
 const Invoices = () => {
     const [month, setMonth] = useState(getCurrentMonth);
@@ -45,7 +45,7 @@ const Invoices = () => {
 
     return (
         <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-white px-5 py-4 shadow-xs dark:border-white/10 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
                         <label htmlFor="invoice-month" className="text-sm font-medium opacity-75">
@@ -64,7 +64,7 @@ const Invoices = () => {
                     <Button
                         variant={isAllMonths ? "primary" : "secondary"}
                         onClick={handleShowAll}
-                        className="px-4"
+                        className={isAllMonths ? "bg-brand px-4 text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink" : "px-4"}
                     >
                         Tất cả hóa đơn
                     </Button>
@@ -131,15 +131,15 @@ const Invoices = () => {
                         <li key={inv._id}>
                             <Link
                                 to={`/tenant/invoices/${inv._id}`}
-                                className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-cream-card p-5 transition-colors hover:bg-pastel-blue/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 dark:bg-slate-900 dark:hover:bg-slate-800"
+                                className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-black/10 bg-white p-5 shadow-xs transition-all hover:border-brand/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 dark:border-white/10 dark:bg-slate-900 dark:hover:border-emerald-400/35"
                             >
                                 <div className="flex items-center gap-3.5">
-                                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
+                                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
                                         <InvoiceIcon className="h-5 w-5" />
                                     </span>
                                     <div>
                                         <p className="text-base font-bold tracking-tight">{formatMonth(inv.month)}</p>
-                                        <p className="text-sm opacity-70">
+                                        <p className="text-sm text-ink/65 dark:text-slate-400">
                                             Phòng {inv.roomId?.name || "—"}
                                             {inv.dueDate ? ` · Hạn trả: ${formatDate(inv.dueDate)}` : ""}
                                         </p>
@@ -147,7 +147,9 @@ const Invoices = () => {
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <div className="text-right">
-                                        <p className="text-lg font-bold tabular-nums">{formatMoney(inv.total)}</p>
+                                        <p className="text-lg font-extrabold text-brand tabular-nums dark:text-emerald-400">
+                                            {formatMoney(inv.total)}
+                                        </p>
                                         <div className="mt-1">
                                             <Badge color={INVOICE_COLORS[inv.status]}>
                                                 {INVOICE_LABELS[inv.status]}

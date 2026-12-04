@@ -185,20 +185,20 @@ const Repairs = () => {
 
     return (
         <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
-            <section className="rounded-3xl bg-cream-card p-6 lg:col-span-2 dark:bg-slate-900">
+            <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs lg:col-span-2 dark:border-white/10 dark:bg-slate-900">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-xl font-bold tracking-tight">Gửi yêu cầu sửa chữa</h2>
                     {hasActiveContract && activeRooms.length === 1 && (
-                        <Badge color="blue">Phòng {activeRooms[0].name}</Badge>
+                        <Badge color="green">Phòng {activeRooms[0].name}</Badge>
                     )}
                 </div>
 
                 {overviewLoading ? (
                     <Spinner />
                 ) : !hasActiveContract ? (
-                    <div className="rounded-2xl border border-amber-500/25 bg-pastel-yellow/35 p-5 text-sm dark:border-amber-400/25 dark:bg-amber-400/10">
+                    <div className="rounded-2xl border border-amber-500/25 bg-amber-50/80 p-5 text-sm dark:border-amber-400/25 dark:bg-amber-400/10">
                         <div className="flex items-start gap-3">
-                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pastel-yellow text-ink dark:bg-amber-300/30 dark:text-amber-200">
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-300/30 dark:text-amber-200">
                                 <ContractIcon className="h-5 w-5" />
                             </span>
                             <div>
@@ -208,7 +208,7 @@ const Repairs = () => {
                                 </p>
                                 <Link
                                     to="/"
-                                    className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 py-1.5 text-xs font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                    className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                                 >
                                     <HomeIcon className="h-4 w-4" />
                                     <span>Xem phòng đang trống</span>
@@ -287,7 +287,7 @@ const Repairs = () => {
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <label
                                         htmlFor="images"
-                                        className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full bg-ink px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-85 dark:bg-cream dark:text-ink ${
+                                        className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink ${
                                             files.length >= MAX_FILES ? "pointer-events-none opacity-50" : ""
                                         }`}
                                     >
@@ -332,14 +332,18 @@ const Repairs = () => {
                             </p>
                         )}
 
-                        <Button type="submit" disabled={submitting}>
+                        <Button
+                            type="submit"
+                            disabled={submitting}
+                            className="bg-brand text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
+                        >
                             {submitting ? "Đang gửi..." : "Gửi yêu cầu"}
                         </Button>
                     </form>
                 )}
             </section>
 
-            <section className="rounded-3xl bg-cream-card p-6 lg:col-span-3 dark:bg-slate-900">
+            <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs lg:col-span-3 dark:border-white/10 dark:bg-slate-900">
                 <h2 className="mb-4 text-xl font-bold tracking-tight">Yêu cầu của tôi</h2>
                 {deleteError && (
                     <p className="mb-4 rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
@@ -356,7 +360,7 @@ const Repairs = () => {
                 ) : (
                     <ul className="space-y-3">
                         {repairs.map((r) => (
-                            <li key={r._id} className="rounded-2xl bg-cream/80 p-4 dark:bg-slate-950/60">
+                            <li key={r._id} className="rounded-2xl border border-black/5 bg-cream/70 p-4 dark:border-white/10 dark:bg-slate-950/60">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div>
                                         <h3 className="font-semibold">{r.title}</h3>
