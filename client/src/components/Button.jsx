@@ -7,11 +7,16 @@ const styles = {
         "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600",
 };
 
-const Button = ({ children, variant = "primary", type = "button", disabled = false, className = "", ...rest }) => (
+const sizes = {
+    md: "min-h-10 px-4 py-2",
+    sm: "min-h-9 px-3.5 py-1.5",
+};
+
+const Button = ({ children, variant = "primary", size = "md", type = "button", disabled = false, className = "", ...rest }) => (
     <button
         type={type}
         disabled={disabled}
-        className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-cream dark:focus-visible:ring-offset-slate-950 ${styles[variant] ?? styles.primary} ${className}`}
+        className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-cream dark:focus-visible:ring-offset-slate-950 ${sizes[size] ?? sizes.md} ${styles[variant] ?? styles.primary} ${className}`}
         {...rest}
     >
         {children}

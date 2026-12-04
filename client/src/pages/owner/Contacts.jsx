@@ -7,7 +7,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
-import { ContactIcon } from "../../components/Icons";
+import { ArrowRightIcon, ContactIcon, PhoneIcon } from "../../components/Icons";
 
 const CONTACT_STATUSES = ["Mới", "Đã liên hệ", "Đã hẹn xem", "Đã chốt", "Không thuê"];
 const STATUS_COLORS = {
@@ -21,23 +21,31 @@ const STATUS_COLORS = {
 const Contacts = () => {
     const navigate = useNavigate();
     const [status, setStatus] = useState("");
-    const [statusDrafts, setStatusDrafts] = useState({});
     const [updatingId, setUpdatingId] = useState(null);
     const [actionError, setActionError] = useState("");
-    const path = useMemo(() => status ? `/contacts?status=${encodeURIComponent(status)}` : "/contacts", [status]);
-    const { data, loading, error, refetch } = useFetch(path);
-    const contacts = data?.data ?? [];
+    const { data, loading, error, refetch } = useFetch("/contacts");
 
-    const handleUpdateStatus = async (id, nextStatus) => {
+    const { contacts, counts } = useMemo(() => {
+        const list = data?.data ?? [];
+        const map = { "": list.length };
+        for (const s of CONTACT_STATUSES) map[s] = 0;
+        for (const item of list) {
+            if (item.status in map) map[item.status] += 1;
+        }
+        return { contacts: list, counts: map };
+    }, [data]);
+
+    const visibleContacts = useMemo(
+        () => (status ? contacts.filter((c) => c.status === status) : contacts),
+        [contacts, status]
+    );
+
+    const handleStatusChange = async (id, nextStatus, currentStatus) => {
+        if (!nextStatus || nextStatus === currentStatus) return;
         setUpdatingId(id);
         setActionError("");
         try {
             await api(`/contacts/${id}/status`, { method: "PATCH", body: { status: nextStatus } });
-            setStatusDrafts((previous) => {
-                const next = { ...previous };
-                delete next[id];
-                return next;
-            });
             refetch();
             notifyOwnerCountsChanged();
         } catch (err) {
@@ -62,98 +70,134 @@ const Contacts = () => {
         }
     };
 
-    if (loading) return <Spinner />;
-    if (error) {
-        return (
-            <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
-                {error}
-            </p>
-        );
-    }
-
     return (
-        <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
-                <label htmlFor="contactStatus" className="text-sm font-medium opacity-75">Lọc theo trạng thái:</label>
-                <select
-                    id="contactStatus"
-                    value={status}
-                    onChange={(event) => setStatus(event.target.value)}
-                    className="min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100"
-                >
-                    <option value="">Tất cả</option>
-                    {CONTACT_STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
+        <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-cream-card p-4 dark:bg-slate-900">
+                {[["", "Tất cả"], ...CONTACT_STATUSES.map((item) => [item, item])].map(([value, label]) => (
+                    <button
+                        key={value || "all"}
+                        type="button"
+                        onClick={() => setStatus(value)}
+                        className={`min-h-9 cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+                            status === value
+                                ? "bg-ink text-white dark:bg-cream dark:text-ink"
+                                : "bg-cream/80 text-ink/80 hover:bg-black/5 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        }`}
+                    >
+                        {label} ({counts[value] ?? 0})
+                    </button>
+                ))}
             </div>
 
-            {actionError && (
-                <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">{actionError}</p>
+            {(error || actionError) && (
+                <p className="rounded-xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
+                    {error || actionError}
+                </p>
             )}
 
-            {contacts.length === 0 ? (
-                <EmptyState icon={<ContactIcon className="h-6 w-6" />} title="Không có liên hệ nào trong trạng thái này." />
+            {loading ? (
+                <Spinner />
+            ) : visibleContacts.length === 0 ? (
+                <EmptyState
+                    icon={<ContactIcon className="h-6 w-6" />}
+                    title="Không có liên hệ nào trong trạng thái này."
+                />
             ) : (
                 <ul className="space-y-3">
-                    {contacts.map((contact) => (
-                        <li key={contact._id} className="rounded-3xl bg-cream-card p-5 dark:bg-slate-900">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="flex items-start gap-3.5">
-                                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
-                                        <ContactIcon className="h-5 w-5" />
-                                    </span>
-                                    <div className="min-w-0">
-                                        <p className="text-base font-bold tracking-tight tabular-nums">{contact.fullName} · {contact.phone}</p>
-                                        {contact.email && <p className="mt-0.5 text-sm opacity-70">{contact.email}</p>}
+                    {visibleContacts.map((contact) => {
+                        const phoneDigits = String(contact.phone || "").replace(/\D/g, "");
+                        const busy = updatingId === contact._id;
+
+                        return (
+                            <li key={contact._id} className="rounded-xl bg-cream-card p-5 dark:bg-slate-900">
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div className="flex items-start gap-3.5">
+                                        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cream text-ink dark:bg-slate-800 dark:text-slate-200">
+                                            <ContactIcon className="h-5 w-5" />
+                                        </span>
+                                        <div className="min-w-0">
+                                            <p className="text-base font-bold tracking-tight tabular-nums">
+                                                {contact.fullName} · {contact.phone}
+                                            </p>
+                                            <p className="mt-0.5 text-xs opacity-65 tabular-nums">
+                                                {contact.email ? `${contact.email} · ` : ""}
+                                                Gửi lúc {new Date(contact.createdAt).toLocaleString("vi-VN")}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {contact.roomId && (
+                                            <span className="rounded-md bg-pastel-yellow/75 px-2.5 py-1 text-xs font-medium text-amber-950 dark:bg-amber-300/25 dark:text-amber-200">
+                                                Phòng {contact.roomId.name}
+                                            </span>
+                                        )}
+                                        <Badge color={STATUS_COLORS[contact.status] || "gray"}>{contact.status}</Badge>
                                     </div>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {contact.roomId && (
-                                        <span className="rounded-full bg-pastel-yellow/75 px-3 py-1 text-xs font-medium text-amber-950 dark:bg-amber-300/25 dark:text-amber-200">
-                                            Phòng {contact.roomId.name}
-                                        </span>
-                                    )}
-                                    <Badge color={STATUS_COLORS[contact.status] || "gray"}>{contact.status}</Badge>
-                                </div>
-                            </div>
 
-                            <p className="mt-3 rounded-2xl bg-cream/80 p-3.5 text-sm leading-relaxed dark:bg-slate-950/60">{contact.message}</p>
+                                <p className="mt-3 whitespace-pre-line rounded-lg bg-cream/80 p-3.5 text-sm leading-relaxed dark:bg-slate-950/60">
+                                    {contact.message}
+                                </p>
 
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                <p className="text-xs opacity-60 tabular-nums">{new Date(contact.createdAt).toLocaleString("vi-VN")}</p>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <select
-                                        aria-label={`Trạng thái liên hệ của ${contact.fullName}`}
-                                        value={statusDrafts[contact._id] ?? contact.status}
-                                        disabled={updatingId === contact._id}
-                                        onChange={(event) => setStatusDrafts((previous) => ({ ...previous, [contact._id]: event.target.value }))}
-                                        className="min-h-10 rounded-xl border border-black/10 bg-white/70 px-3 py-2 text-sm text-ink dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100"
-                                    >
-                                        {CONTACT_STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
-                                    </select>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => handleUpdateStatus(contact._id, statusDrafts[contact._id] ?? contact.status)}
-                                        disabled={updatingId === contact._id || !statusDrafts[contact._id] || statusDrafts[contact._id] === contact.status}
-                                    >
-                                        Cập nhật trạng thái
-                                    </Button>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => navigate("/owner/contracts", { state: { contact } })}
-                                    >
-                                        Tạo hợp đồng
-                                    </Button>
-                                    <Button
-                                        variant="danger"
-                                        onClick={() => handleDelete(contact)}
-                                        disabled={updatingId === contact._id}
-                                    >
-                                        Xóa liên hệ
-                                    </Button>
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {contact.phone && (
+                                            <a
+                                                href={`tel:${contact.phone}`}
+                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-amber-200/80 px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-amber-300"
+                                            >
+                                                <PhoneIcon className="h-3.5 w-3.5" />
+                                                <span>Gọi ngay</span>
+                                            </a>
+                                        )}
+                                        {phoneDigits && (
+                                            <a
+                                                href={`https://zalo.me/${phoneDigits}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
+                                            >
+                                                <span>Zalo</span>
+                                                <ArrowRightIcon className="h-3.5 w-3.5" />
+                                            </a>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <label htmlFor={`contact-status-${contact._id}`} className="text-xs font-medium opacity-70">
+                                            Trạng thái:
+                                        </label>
+                                        <select
+                                            id={`contact-status-${contact._id}`}
+                                            aria-label={`Trạng thái liên hệ của ${contact.fullName}`}
+                                            value={contact.status}
+                                            disabled={busy}
+                                            onChange={(event) => handleStatusChange(contact._id, event.target.value, contact.status)}
+                                            className="min-h-10 rounded-lg border border-black/10 bg-white/80 px-3 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 disabled:opacity-60 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100"
+                                        >
+                                            {CONTACT_STATUSES.map((item) => (
+                                                <option key={item} value={item}>{item}</option>
+                                            ))}
+                                        </select>
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() => navigate("/owner/contracts", { state: { contact } })}
+                                            disabled={busy}
+                                        >
+                                            Tạo hợp đồng
+                                        </Button>
+                                        <Button
+                                            variant="danger"
+                                            onClick={() => handleDelete(contact)}
+                                            disabled={busy}
+                                        >
+                                            Xóa
+                                        </Button>
+                                    </div>
                                 </div>
-                            </div>
-                        </li>
-                    ))}
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </div>

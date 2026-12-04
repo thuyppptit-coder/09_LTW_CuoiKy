@@ -18,8 +18,10 @@ const StatCard = ({ label, value, hint, tone = "blue", icon = null }) => (
                 </span>
             )}
         </div>
-        <div className="mt-1 flex items-baseline justify-between gap-2">
-            <p className="truncate text-3xl font-bold leading-none tracking-tight tabular-nums">{value}</p>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <p className="whitespace-nowrap text-xl font-bold leading-none tracking-tight tabular-nums lg:text-[22px] xl:text-2xl">
+                {value}
+            </p>
             {hint && <p className="shrink-0 text-xs opacity-70">{hint}</p>}
         </div>
     </div>

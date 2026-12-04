@@ -8,7 +8,12 @@ const router = express.Router();
 router.get("/", protect, authorize("owner"), async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.role) filter.role = req.query.role === "owner" ? "owner" : "tenant";
+    if (req.query.role) {
+      if (!["owner", "tenant"].includes(req.query.role)) {
+        return res.status(400).json({ message: "Vai trò lọc không hợp lệ" });
+      }
+      filter.role = req.query.role;
+    }
     const users = await User.find(filter).select("-password");
     res.status(200).json({ success: true, data: users });
   } catch (err) {

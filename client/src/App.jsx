@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
@@ -19,6 +19,7 @@ import TenantInvoices from "./pages/tenant/Invoices";
 import TenantInvoiceDetail from "./pages/tenant/InvoiceDetail";
 import RoomDetail from "./pages/RoomDetail";
 import OwnerBuildings from "./pages/owner/Buildings";
+import OwnerRooms from "./pages/owner/Rooms";
 import OwnerContacts from "./pages/owner/Contacts";
 import OwnerContractsPage from "./pages/OwnerContractsPage";
 import OwnerInvoices from "./pages/owner/Invoices";
@@ -45,7 +46,7 @@ const App = () => (
           <Route path="repairs" element={<OwnerRepairs />} />
           <Route path="buildings" element={<OwnerBuildings />} />
           <Route path="buildings/:buildingId" element={<OwnerBuildings />} />
-          <Route path="rooms" element={<Navigate to="/owner/buildings" replace />} />
+          <Route path="rooms" element={<OwnerRooms />} />
           <Route path="rooms/:id" element={<RoomDetail />} />
           <Route path="contacts" element={<OwnerContacts />} />
           <Route path="contracts" element={<OwnerContractsPage />} />

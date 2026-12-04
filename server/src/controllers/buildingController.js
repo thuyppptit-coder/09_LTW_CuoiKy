@@ -4,6 +4,45 @@ import Room from "../models/Room.js";
 
 const uploadedImages = (req) => (req.files || []).map((file) => file.path);
 
+const parseNonNegative = (value) => {
+  if (value === undefined || value === null || value === "") return NaN;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+};
+
+const pickBuildingPayload = (body) => {
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const address = typeof body.address === "string" ? body.address.trim() : "";
+  const electricPrice = parseNonNegative(body.electricPrice);
+  const waterPrice = parseNonNegative(body.waterPrice);
+  const serviceFee = body.serviceFee === undefined || body.serviceFee === ""
+    ? 0
+    : parseNonNegative(body.serviceFee);
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+
+  if (!name || !address) {
+    return { error: "Vui lòng nhập đầy đủ tên và địa chỉ dãy trọ" };
+  }
+  if (![electricPrice, waterPrice, serviceFee].every(Number.isFinite)) {
+    return { error: "Đơn giá điện, nước và phí dịch vụ phải là số không âm" };
+  }
+  return {
+    data: { name, address, electricPrice, waterPrice, serviceFee, description },
+  };
+};
+
+const parseKeepImages = (rawKeepImages, currentImages = []) => {
+  if (rawKeepImages === undefined) return currentImages;
+  try {
+    const parsed = typeof rawKeepImages === "string" ? JSON.parse(rawKeepImages) : rawKeepImages;
+    if (!Array.isArray(parsed)) return null;
+    const allowed = new Set(currentImages);
+    return parsed.filter((item) => typeof item === "string" && allowed.has(item));
+  } catch {
+    return null;
+  }
+};
+
 export const getPublicBuildings = async (req, res, next) => {
   try {
     const [buildings, roomStats] = await Promise.all([
@@ -81,19 +120,34 @@ export const getPublicBuildingById = async (req, res, next) => {
 
 export const getBuildings = async (req, res, next) => {
   try {
-    const buildings = await Building.find({ ownerId: req.user.id }).sort({ name: 1 });
+    const ownerId = req.user._id || req.user.id;
+    const buildings = await Building.find({ ownerId }).sort({ name: 1 });
     const ids = buildings.map((building) => building._id);
     const rooms = await Room.aggregate([
       { $match: { buildingId: { $in: ids } } },
-      { $group: { _id: "$buildingId", count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: "$buildingId",
+          count: { $sum: 1 },
+          available: { $sum: { $cond: [{ $eq: ["$status", "available"] }, 1, 0] } },
+          occupied: { $sum: { $cond: [{ $eq: ["$status", "occupied"] }, 1, 0] } },
+          maintenance: { $sum: { $cond: [{ $eq: ["$status", "maintenance"] }, 1, 0] } },
+        },
+      },
     ]);
-    const roomCounts = new Map(rooms.map((item) => [String(item._id), item.count]));
+    const roomStatsMap = new Map(rooms.map((item) => [String(item._id), item]));
     res.json({
       data: buildings.map((building) => {
-        const roomCount = roomCounts.get(String(building._id)) || 0;
+        const stats = roomStatsMap.get(String(building._id));
+        const roomCount = stats?.count || 0;
         return {
           ...building.toObject(),
           roomCount,
+          roomStats: {
+            available: stats?.available || 0,
+            occupied: stats?.occupied || 0,
+            maintenance: stats?.maintenance || 0,
+          },
           canDelete: roomCount === 0,
           deleteBlockReason: roomCount > 0 ? "Dãy trọ vẫn còn phòng" : "",
         };
@@ -106,10 +160,19 @@ export const getBuildings = async (req, res, next) => {
 
 export const createBuilding = async (req, res, next) => {
   try {
+    const ownerId = req.user._id || req.user.id;
+    const { data, error } = pickBuildingPayload(req.body);
+    if (error) return res.status(400).json({ message: error });
+
+    const images = uploadedImages(req);
+    if (images.length > 3) {
+      return res.status(400).json({ message: "Mỗi dãy trọ chỉ được có tối đa 3 ảnh" });
+    }
+
     const building = await Building.create({
-      ...req.body,
-      images: uploadedImages(req),
-      ownerId: req.user.id,
+      ...data,
+      images,
+      ownerId,
     });
     res.status(201).json({ data: building });
   } catch (err) {
@@ -119,19 +182,28 @@ export const createBuilding = async (req, res, next) => {
 
 export const updateBuilding = async (req, res, next) => {
   try {
-    const building = await Building.findOne({
-      _id: req.params.id,
-      ownerId: req.user.id,
-    });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã dãy trọ không hợp lệ" });
+    }
+    const ownerId = req.user._id || req.user.id;
+    const building = await Building.findOne({ _id: req.params.id, ownerId });
     if (!building) {
       return res.status(404).json({ message: "Không tìm thấy dãy trọ" });
     }
 
+    const { data, error } = pickBuildingPayload(req.body);
+    if (error) return res.status(400).json({ message: error });
+
+    const keptImages = parseKeepImages(req.body.keepImages, building.images);
+    if (keptImages === null) {
+      return res.status(400).json({ message: "Danh sách ảnh giữ lại không hợp lệ" });
+    }
     const newImages = uploadedImages(req);
-    if (building.images.length + newImages.length > 3) {
+    if (keptImages.length + newImages.length > 3) {
       return res.status(400).json({ message: "Mỗi dãy trọ chỉ được có tối đa 3 ảnh" });
     }
-    Object.assign(building, req.body, { images: [...building.images, ...newImages] });
+
+    Object.assign(building, data, { images: [...keptImages, ...newImages] });
     await building.save();
     res.json({ data: building });
   } catch (err) {
@@ -141,10 +213,11 @@ export const updateBuilding = async (req, res, next) => {
 
 export const deleteBuilding = async (req, res, next) => {
   try {
-    const building = await Building.findOne({
-      _id: req.params.id,
-      ownerId: req.user.id,
-    });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã dãy trọ không hợp lệ" });
+    }
+    const ownerId = req.user._id || req.user.id;
+    const building = await Building.findOne({ _id: req.params.id, ownerId });
     if (!building) {
       return res.status(404).json({ message: "Không tìm thấy dãy trọ" });
     }

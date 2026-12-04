@@ -22,6 +22,37 @@ const parseNumberFilter = (value, label) => {
   return parsed;
 };
 
+const parseKeepImages = (rawKeepImages, currentImages = []) => {
+  if (rawKeepImages === undefined) return currentImages;
+  try {
+    const parsed = typeof rawKeepImages === "string" ? JSON.parse(rawKeepImages) : rawKeepImages;
+    if (!Array.isArray(parsed)) return null;
+    const allowed = new Set(currentImages);
+    return parsed.filter((item) => typeof item === "string" && allowed.has(item));
+  } catch {
+    return null;
+  }
+};
+
+const pickRoomPayload = (body) => {
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const price = body.price === undefined || body.price === "" ? NaN : Number(body.price);
+  const deposit = body.deposit === undefined || body.deposit === null || body.deposit === ""
+    ? 0
+    : Number(body.deposit);
+  const area = body.area === undefined || body.area === "" ? NaN : Number(body.area);
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+
+  if (!name) return { error: "Vui lòng nhập tên phòng" };
+  if (!Number.isFinite(price) || price < 0) return { error: "Giá thuê phòng không hợp lệ" };
+  if (!Number.isFinite(deposit) || deposit < 0) return { error: "Tiền cọc không hợp lệ" };
+  if (!Number.isFinite(area) || area < 1) return { error: "Diện tích phòng phải từ 1 m² trở lên" };
+
+  return {
+    data: { name, price, deposit, area, description },
+  };
+};
+
 const findRoomForOwner = async (roomId, ownerId) => {
   const room = await Room.findById(roomId);
   if (!room) return { room: null, forbidden: false };
@@ -30,21 +61,19 @@ const findRoomForOwner = async (roomId, ownerId) => {
 };
 
 const getRoomDeleteReasons = async (roomIds) => {
-  const [contracts, invoices, repairs, contacts] = await Promise.all([
+  const [contracts, invoices, repairs] = await Promise.all([
     Contract.distinct("roomId", { roomId: { $in: roomIds } }),
     Invoice.distinct("roomId", { roomId: { $in: roomIds } }),
     RepairRequest.distinct("roomId", { roomId: { $in: roomIds } }),
-    Contact.distinct("roomId", { roomId: { $in: roomIds } }),
   ]);
   return new Map(
     roomIds.map((id) => {
       const key = String(id);
       if (contracts.some((value) => String(value) === key)) {
-        return [key, "Phòng có hợp đồng đang hoạt động hoặc lịch sử hợp đồng"];
+        return [key, "Phòng đã có hợp đồng (đang hiệu lực hoặc lịch sử)"];
       }
       if (invoices.some((value) => String(value) === key)) return [key, "Phòng có hóa đơn liên quan"];
       if (repairs.some((value) => String(value) === key)) return [key, "Phòng có yêu cầu sửa chữa liên quan"];
-      if (contacts.some((value) => String(value) === key)) return [key, "Phòng có liên hệ liên quan"];
       return [key, ""];
     })
   );
@@ -100,7 +129,7 @@ export const getRooms = async (req, res, next) => {
       if (!mongoose.isValidObjectId(buildingId)) {
         return res.status(400).json({ message: "Dãy trọ không hợp lệ" });
       }
-      buildingQuery._id = buildingId;
+      buildingQuery._id = new mongoose.Types.ObjectId(buildingId);
     }
     if (region?.trim()) {
       buildingQuery.address = { $regex: escapeRegex(region.trim()), $options: "i" };
@@ -141,10 +170,21 @@ export const getRooms = async (req, res, next) => {
     ]);
 
     if (isOwner(req) && rooms.length > 0) {
-      const deleteReasons = await getRoomDeleteReasons(rooms.map((room) => room._id));
+      const roomIds = rooms.map((room) => room._id);
+      const [deleteReasons, activeContracts] = await Promise.all([
+        getRoomDeleteReasons(roomIds),
+        Contract.find({ roomId: { $in: roomIds }, status: "active" })
+          .populate("tenantId", "name phone email")
+          .select("roomId tenantId startDate endDate rent nextRent nextRentFrom")
+          .lean(),
+      ]);
+      const contractMap = new Map(
+        activeContracts.map((contract) => [String(contract.roomId), contract])
+      );
       for (const room of rooms) {
         room.deleteBlockReason = deleteReasons.get(String(room._id)) || "";
         room.canDelete = !room.deleteBlockReason;
+        room.activeContract = contractMap.get(String(room._id)) || null;
       }
     }
 
@@ -164,6 +204,9 @@ export const getRooms = async (req, res, next) => {
 
 export const getRoomById = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã phòng không hợp lệ" });
+    }
     await expirePastContracts();
     const room = await Room.findById(req.params.id).populate({
       path: "buildingId",
@@ -177,6 +220,13 @@ export const getRoomById = async (req, res, next) => {
     if (!isOwner(req) && room.status !== "available") {
       return res.status(404).json({ message: "Không tìm thấy phòng" });
     }
+    if (isOwner(req)) {
+      const activeContract = await Contract.findOne({ roomId: room._id, status: "active" })
+        .populate("tenantId", "name phone email")
+        .select("tenantId startDate endDate rent deposit nextRent nextRentFrom")
+        .lean();
+      return res.json({ data: { ...room.toObject(), activeContract: activeContract || null } });
+    }
     res.json({ data: room });
   } catch (err) {
     next(err);
@@ -185,70 +235,94 @@ export const getRoomById = async (req, res, next) => {
 
 export const createRoom = async (req, res, next) => {
   try {
-    const { buildingId, name, price, deposit, area, description } = req.body;
-    const hasDeposit = deposit !== undefined && deposit !== null;
-    if (hasDeposit && (deposit === "" || !Number.isFinite(Number(deposit)) || Number(deposit) < 0)) {
-      return res.status(400).json({ message: "Tiền cọc không hợp lệ" });
-    }
+    const { buildingId } = req.body;
     if (!mongoose.isValidObjectId(buildingId)) {
       return res.status(400).json({ message: "Dãy trọ không hợp lệ" });
     }
     if (!(await Building.exists({ _id: buildingId, ownerId: req.user._id }))) {
       return res.status(403).json({ message: "Bạn không có quyền thêm phòng vào dãy trọ này" });
     }
-    if ((req.files || []).length > 3) {
+
+    const { data, error } = pickRoomPayload(req.body);
+    if (error) return res.status(400).json({ message: error });
+
+    const images = (req.files || []).map((file) => file.path);
+    if (images.length > 3) {
       return res.status(400).json({ message: "Mỗi phòng chỉ được có tối đa 3 ảnh" });
     }
 
+    const initialStatus = req.body.status === "maintenance" ? "maintenance" : "available";
     const room = await Room.create({
       buildingId,
-      name,
-      price,
-      deposit: hasDeposit ? Number(deposit) : 0,
-      area,
-      description,
-      images: (req.files || []).map((file) => file.path),
-      status: "available",
+      ...data,
+      images,
+      status: initialStatus,
     });
     res.status(201).json({ data: room });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Tên phòng đã tồn tại trong dãy trọ này" });
+    }
     next(err);
   }
 };
 
 export const updateRoom = async (req, res, next) => {
   try {
-    const { deposit } = req.body;
-    if (
-      deposit !== undefined &&
-      (deposit === null || deposit === "" || !Number.isFinite(Number(deposit)) || Number(deposit) < 0)
-    ) {
-      return res.status(400).json({ message: "Tiền cọc không hợp lệ" });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã phòng không hợp lệ" });
     }
-    if (req.body.status === "occupied") {
-      return res.status(400).json({ message: "Không thể tự đặt trạng thái đang thuê ngoài hợp đồng" });
-    }
-
     const { room, forbidden } = await findRoomForOwner(req.params.id, req.user._id);
     if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
     if (forbidden) return res.status(403).json({ message: "Bạn không có quyền sửa phòng này" });
 
+    const { data, error } = pickRoomPayload(req.body);
+    if (error) return res.status(400).json({ message: error });
+
+    const nextStatus = req.body.status;
+    if (nextStatus !== undefined) {
+      if (!STATUSES.includes(nextStatus)) {
+        return res.status(400).json({ message: "Trạng thái phòng không hợp lệ" });
+      }
+      if (nextStatus === "occupied" && room.status !== "occupied") {
+        return res.status(400).json({ message: "Không thể tự đặt trạng thái đang thuê ngoài hợp đồng" });
+      }
+      if (room.status === "occupied" && nextStatus !== "occupied") {
+        const hasActiveContract = await Contract.exists({ roomId: room._id, status: "active" });
+        if (hasActiveContract) {
+          return res.status(409).json({
+            message: "Phòng đang có hợp đồng hiệu lực, hãy kết thúc hợp đồng trước khi đổi trạng thái",
+          });
+        }
+      }
+      data.status = nextStatus;
+    }
+
+    const keptImages = parseKeepImages(req.body.keepImages, room.images);
+    if (keptImages === null) {
+      return res.status(400).json({ message: "Danh sách ảnh giữ lại không hợp lệ" });
+    }
     const newImages = (req.files || []).map((file) => file.path);
-    if (room.images.length + newImages.length > 3) {
+    if (keptImages.length + newImages.length > 3) {
       return res.status(400).json({ message: "Mỗi phòng chỉ được có tối đa 3 ảnh" });
     }
-    const updates = { ...req.body, images: [...room.images, ...newImages] };
-    delete updates.buildingId;
-    Object.assign(room, updates);
+
+    Object.assign(room, data, { images: [...keptImages, ...newImages] });
     await room.save();
     res.json({ data: room });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Tên phòng đã tồn tại trong dãy trọ này" });
+    }
     next(err);
   }
 };
 
 export const deleteRoom = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã phòng không hợp lệ" });
+    }
     const { room, forbidden } = await findRoomForOwner(req.params.id, req.user._id);
     if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
     if (forbidden) return res.status(403).json({ message: "Bạn không có quyền xóa phòng này" });
@@ -257,6 +331,7 @@ export const deleteRoom = async (req, res, next) => {
     if (reason) return res.status(409).json({ message: `Không thể xóa phòng: ${reason.toLowerCase()}` });
 
     await room.deleteOne();
+    await Contact.updateMany({ roomId: room._id }, { $set: { roomId: null } });
     res.json({ message: "Đã xóa phòng" });
   } catch (err) {
     next(err);

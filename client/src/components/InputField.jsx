@@ -16,7 +16,7 @@ const InputField = ({ label, name, type = "text", error, className = "", ...rest
                     id={name}
                     name={name}
                     type={resolvedType}
-                    className={`min-h-10 w-full rounded-xl border bg-white/70 px-4 py-2.5 text-sm text-ink transition-colors placeholder:text-ink/40 focus:outline-none focus:ring-2 dark:bg-slate-900/70 dark:text-slate-100 dark:placeholder:text-slate-500 ${
+                    className={`min-h-10 w-full rounded-lg border bg-white/80 px-3.5 py-2 text-sm text-ink transition-colors placeholder:text-ink/40 focus:outline-none focus:ring-2 dark:bg-slate-900/70 dark:text-slate-100 dark:placeholder:text-slate-500 ${
                         isPassword ? "pr-11" : ""
                     } ${
                         error

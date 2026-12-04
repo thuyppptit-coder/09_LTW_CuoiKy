@@ -22,7 +22,7 @@ const Modal = ({ open, title, children, onClose }) => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="modal-title"
-                className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-cream p-6 text-ink shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-cream p-6 text-ink shadow-sm dark:bg-slate-900 dark:text-slate-100"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="mb-4 flex items-center justify-between gap-2">
