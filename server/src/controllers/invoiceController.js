@@ -35,7 +35,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     const { roomId, month } = req.body;
 
     if (!mongoose.isValidObjectId(roomId)) {
-        throw new AppError("roomId không hợp lệ", 400);
+        throw new AppError("Mã phòng không hợp lệ", 400);
     }
     if (!MONTH_REGEX.test(month || "")) {
         throw new AppError("Tháng phải có dạng YYYY-MM", 400);
@@ -51,9 +51,18 @@ export const createInvoice = asyncHandler(async (req, res) => {
     const building = await Building.findById(room.buildingId);
     if (!building) throw new AppError("Không tìm thấy dãy trọ của phòng", 404);
 
-    const contract = await Contract.findOne({ roomId, status: "active" });
+    const [y, m] = month.split("-").map(Number);
+    const monthStart = new Date(Date.UTC(y, m - 1, 1));
+    const monthEnd = new Date(Date.UTC(y, m, 0, 23, 59, 59, 999));
+
+    const contract = await Contract.findOne({
+        roomId,
+        status: "active",
+        startDate: { $lte: monthEnd },
+        endDate: { $gte: monthStart },
+    });
     if (!contract) {
-        throw new AppError("Phòng chưa có hợp đồng đang hiệu lực", 400);
+        throw new AppError("Phòng chưa có hợp đồng đang hiệu lực trong tháng " + month, 400);
     }
 
     if (await Invoice.exists({ roomId, month })) {
@@ -133,7 +142,7 @@ export const getInvoices = asyncHandler(async (req, res) => {
 
 export const updateInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
-        throw new AppError("id không hợp lệ", 400);
+        throw new AppError("Mã hóa đơn không hợp lệ", 400);
     }
 
     const invoice = await Invoice.findById(req.params.id);
@@ -191,7 +200,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
 
 export const issueInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
-        throw new AppError("id không hợp lệ", 400);
+        throw new AppError("Mã hóa đơn không hợp lệ", 400);
     }
 
     // MỚI: hạn thanh toán do chủ trọ chọn (tùy chọn). Dùng req.body?. vì Express 5
@@ -225,7 +234,7 @@ export const issueInvoice = asyncHandler(async (req, res) => {
 
 export const payInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
-        throw new AppError("id không hợp lệ", 400);
+        throw new AppError("Mã hóa đơn không hợp lệ", 400);
     }
 
     const invoice = await Invoice.findById(req.params.id);

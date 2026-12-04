@@ -58,7 +58,7 @@ export const getOverdue = asyncHandler(async (req, res) => {
 export const getRevenue = asyncHandler(async (req, res) => {
     const year = String(req.query.year || new Date().getFullYear());
     if (!/^\d{4}$/.test(year)) {
-        throw new AppError("year phải gồm 4 chữ số", 400);
+        throw new AppError("Năm phải gồm 4 chữ số", 400);
     }
 
     const rows = await Invoice.aggregate([

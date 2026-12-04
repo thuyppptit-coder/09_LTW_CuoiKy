@@ -167,8 +167,9 @@ const seedInvoices = async ({ tenant1, tenant2 }, { bA, rooms }, { c1, c2 }) => 
                 waterFee,
                 serviceFee: bA.serviceFee,
                 total: plan.contract.rent + electricFee + waterFee + bA.serviceFee,
-                status,
+                                status,
                 issuedAt: status === "draft" ? undefined : new Date(`${month}-28`),
+                dueDate: status === "draft" ? undefined : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 5)),
                 paidAt: status === "paid" ? new Date(`${month}-30`) : undefined,
             });
         });
