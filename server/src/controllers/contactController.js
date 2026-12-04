@@ -60,6 +60,9 @@ export const getContacts = async (req, res, next) => {
 
 export const updateContactStatus = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã liên hệ không hợp lệ" });
+    }
     const { status } = req.body;
     if (!CONTACT_STATUSES.includes(status)) {
       return res.status(400).json({ message: "Trạng thái liên hệ không hợp lệ" });
@@ -81,6 +84,9 @@ export const updateContactStatus = async (req, res, next) => {
 
 export const deleteContact = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã liên hệ không hợp lệ" });
+    }
     const filter = await ownerContactFilter(req.user._id);
     const contact = await Contact.findOneAndDelete({ _id: req.params.id, ...filter });
     if (!contact) return res.status(404).json({ message: "Không tìm thấy liên hệ" });
