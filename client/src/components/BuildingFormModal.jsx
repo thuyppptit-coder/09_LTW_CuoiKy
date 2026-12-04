@@ -5,11 +5,12 @@ import Button from "./Button";
 import ImageUploader from "./ImageUploader";
 
 const FIELDS = [
-    ["name", "Tên dãy trọ", "text"],
-    ["address", "Địa chỉ", "text"],
-    ["electricPrice", "Đơn giá điện (đ/số)", "number"],
-    ["waterPrice", "Đơn giá nước (đ/số)", "number"],
-    ["serviceFee", "Phí dịch vụ (đ/tháng)", "number"],
+    ["name", "Tên dãy trọ", "text", "VD: Dãy trọ A"],
+    ["address", "Địa chỉ", "text", "VD: 12 Trần Phú, Hà Đông, Hà Nội"],
+    ["electricPrice", "Đơn giá điện (đ/số)", "number", "VD: 3500"],
+    ["waterPrice", "Đơn giá nước (đ/số)", "number", "VD: 15000"],
+    ["serviceFee", "Phí dịch vụ (đ/tháng)", "number", "VD: 100000"],
+    ["description", "Mô tả (không bắt buộc)", "text", "VD: Gần trường, có chỗ để xe..."],
 ];
 
 const BuildingFormModal = ({ building, onClose, onSubmit }) => {
@@ -19,7 +20,9 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
         electricPrice: building?.electricPrice ?? 3500,
         waterPrice: building?.waterPrice ?? 15000,
         serviceFee: building?.serviceFee ?? 0,
+        description: building?.description ?? "",
     });
+    const [existingImages, setExistingImages] = useState(building?.images ?? []);
     const [error, setError] = useState("");
     const [imageError, setImageError] = useState("");
     const [images, setImages] = useState([]);
@@ -30,17 +33,25 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
         setForm((prev) => ({ ...prev, [name]: value }));
     };
 
+    const handleRemoveExisting = (removeIndex) => {
+        setImageError("");
+        setExistingImages((prev) => prev.filter((_, index) => index !== removeIndex));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!form.name.trim() || !form.address.trim()) {
-            setError("Vui lòng nhập tên và địa chỉ");
+            setError("Vui lòng nhập đầy đủ tên và địa chỉ dãy trọ");
             return;
         }
         if (
+            form.electricPrice === "" ||
             !Number.isFinite(Number(form.electricPrice)) ||
             Number(form.electricPrice) < 0 ||
+            form.waterPrice === "" ||
             !Number.isFinite(Number(form.waterPrice)) ||
             Number(form.waterPrice) < 0 ||
+            form.serviceFee === "" ||
             !Number.isFinite(Number(form.serviceFee)) ||
             Number(form.serviceFee) < 0
         ) {
@@ -49,15 +60,19 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
         }
         if (imageError) return;
         setSaving(true);
+        setError("");
         try {
             await onSubmit(
                 {
-                    ...form,
+                    name: form.name.trim(),
+                    address: form.address.trim(),
                     electricPrice: Number(form.electricPrice),
                     waterPrice: Number(form.waterPrice),
                     serviceFee: Number(form.serviceFee),
+                    description: form.description.trim(),
                 },
-                images
+                images,
+                existingImages
             );
         } catch (err) {
             setError(err.message);
@@ -68,21 +83,23 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
     return (
         <Modal open title={building ? "Sửa dãy trọ" : "Thêm dãy trọ"} onClose={onClose}>
             <form onSubmit={handleSubmit} noValidate>
-                {FIELDS.map(([name, label, type]) => (
+                {FIELDS.map(([name, label, type, placeholder]) => (
                     <InputField
                         key={name}
                         label={label}
                         name={name}
                         type={type}
+                        placeholder={placeholder}
                         min={type === "number" ? 0 : undefined}
                         value={form[name]}
                         onChange={handleChange}
                     />
                 ))}
                 <ImageUploader
-                    existingImages={building?.images ?? []}
+                    existingImages={existingImages}
                     files={images}
                     onChange={setImages}
+                    onRemoveExisting={building ? handleRemoveExisting : undefined}
                     onError={setImageError}
                     label="Ảnh dãy trọ (tối đa 3 ảnh, 2MB/ảnh)"
                 />
@@ -93,7 +110,7 @@ const BuildingFormModal = ({ building, onClose, onSubmit }) => {
                     </p>
                 )}
                 <div className="mt-5 flex justify-end gap-2">
-                    <Button variant="secondary" onClick={onClose}>Hủy</Button>
+                    <Button variant="secondary" onClick={onClose} disabled={saving}>Hủy</Button>
                     <Button type="submit" disabled={saving}>{saving ? "Đang lưu..." : "Lưu"}</Button>
                 </div>
             </form>
