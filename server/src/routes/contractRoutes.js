@@ -11,6 +11,6 @@ const router = Router();
 router.use(protect);
 router.get("/", authorize("owner", "tenant"), getContracts);
 router.post("/", authorize("owner"), createContract);
-router.patch("/:id/end", authorize("owner"), endContract);
+router.patch("/:id/end", authorize("owner", "tenant"), endContract);
 
 export default router;

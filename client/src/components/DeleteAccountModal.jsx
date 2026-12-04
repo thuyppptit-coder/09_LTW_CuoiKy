@@ -36,7 +36,7 @@ const DeleteAccountModal = ({ open, onClose }) => {
             });
             logout();
             onClose();
-            navigate("/login", { replace: true });
+            navigate("/", { replace: true });
         } catch (err) {
             setError(err.message);
         } finally {
