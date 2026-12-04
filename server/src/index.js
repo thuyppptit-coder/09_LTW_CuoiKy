@@ -15,6 +15,7 @@ import roomRoutes from "./routes/roomRoutes.js";
 import contractRoutes from "./routes/contractRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
 import userRoutes from "./routes/user.routes.js";
+import { expirePastContracts } from "./controllers/contractController.js";
 
 dotenv.config();
 
@@ -48,6 +49,12 @@ connectDB().then(async () => {
         { role: "owner", name: /^chủ trọ demo$/i },
         { $set: { name: "Chủ trọ" } }
     );
+    try {
+        await expirePastContracts();
+    } catch (error) {
+        console.error("Không thể cập nhật hợp đồng hết hạn:", error);
+        process.exit(1);
+    }
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });

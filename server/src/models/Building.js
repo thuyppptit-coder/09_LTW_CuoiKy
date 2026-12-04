@@ -13,6 +13,7 @@ const buildingSchema = new mongoose.Schema(
     waterPrice: { type: Number, required: true, min: 0 },
     serviceFee: { type: Number, default: 0, min: 0 },
     description: { type: String, default: "" },
+    images: [{ type: String }],
   },
   { timestamps: true }
 );

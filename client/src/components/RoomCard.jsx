@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "./Icons";
 import { formatMoney } from "../utils/format";
+import { imageUrl } from "../utils/imageUrl";
+import heroImage from "../assets/hero.png";
 
 const TONES = {
     pink: "bg-pastel-pink text-ink dark:bg-pink-300/70 dark:text-ink",
@@ -14,6 +16,15 @@ const RoomCard = ({ room, to, tone = "pink" }) => (
         className={`flex flex-col justify-between rounded-3xl p-6 transition-colors ${TONES[tone] ?? TONES.pink}`}
     >
         <div>
+            <img
+                src={room.images?.[0] ? imageUrl(room.images[0]) : heroImage}
+                alt={`Phòng ${room.name}`}
+                onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = heroImage;
+                }}
+                className="mb-4 h-44 w-full rounded-2xl object-cover"
+            />
             <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-bold tracking-tight">Phòng {room.name}</h3>
                 <span className="shrink-0 rounded-full bg-white/60 px-3 py-1 text-xs font-semibold text-ink tabular-nums">

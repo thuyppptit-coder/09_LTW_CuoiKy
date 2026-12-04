@@ -6,6 +6,7 @@ import Contract from "../models/Contract.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { calcInvoice } from "../utils/calcInvoice.js";
+import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -47,7 +48,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         throw new AppError("Chỉ số điện nước phải là số không âm", 400);
     }
 
-    const roomFee = contract.rent ?? room.price;
+    const roomFee = getEffectiveRent(contract, month) ?? room.price;
     const { electricPrice, waterPrice, serviceFee } = building;
 
     if (![electricPrice, waterPrice, serviceFee].every(Number.isFinite)) {

@@ -13,7 +13,7 @@ const contactSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true },
     status: {
       type: String,
-      enum: ["Mới", "Đã liên hệ"],
+      enum: ["Mới", "Đã liên hệ", "Đã hẹn xem", "Đã chốt", "Không thuê"],
       default: "Mới",
     },
   },
