@@ -14,6 +14,36 @@ import { imageUrl } from "../../utils/imageUrl";
 
 const STATUS_COLORS = { new: "blue", in_progress: "yellow", done: "green" };
 
+const RepairThumbnail = ({ src }) => {
+    const [failed, setFailed] = useState(false);
+    const resolvedSrc = imageUrl(src);
+
+    if (failed || !resolvedSrc) {
+        return (
+            <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-black/15 bg-cream px-2 text-center text-[11px] opacity-65 dark:border-white/15 dark:bg-slate-800">
+                Lỗi tải ảnh
+            </div>
+        );
+    }
+
+    return (
+        <a
+            href={resolvedSrc}
+            target="_blank"
+            rel="noreferrer"
+            className="overflow-hidden rounded-xl border border-black/10 transition-opacity hover:opacity-85 dark:border-white/10"
+        >
+            <img
+                src={resolvedSrc}
+                alt="Ảnh sự cố"
+                loading="lazy"
+                onError={() => setFailed(true)}
+                className="h-20 w-20 object-cover"
+            />
+        </a>
+    );
+};
+
 const Repairs = () => {
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
@@ -110,15 +140,7 @@ const Repairs = () => {
                             {r.images.length > 0 && (
                                 <div className="mt-3 flex flex-wrap gap-2.5">
                                     {r.images.map((src) => (
-                                        <a
-                                            key={src}
-                                            href={imageUrl(src)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="overflow-hidden rounded-xl transition-opacity hover:opacity-85"
-                                        >
-                                            <img src={imageUrl(src)} alt="Ảnh sự cố" className="h-20 w-20 object-cover" />
-                                        </a>
+                                        <RepairThumbnail key={src} src={src} />
                                     ))}
                                 </div>
                             )}

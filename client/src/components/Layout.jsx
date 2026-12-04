@@ -143,13 +143,27 @@ const Layout = () => {
                                 <span>Trang chủ</span>
                             </NavLink>
                             {user ? (
-                                <NavLink
-                                    to={dashboardPath}
-                                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
-                                >
-                                    <DashboardIcon className="h-4 w-4" />
-                                    <span>{dashboardLabel}</span>
-                                </NavLink>
+                                <>
+                                    <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cream-card px-3.5 py-2 text-sm font-semibold text-ink dark:bg-slate-900 dark:text-slate-100">
+                                        <UserIcon className="h-4 w-4 opacity-70" />
+                                        <span className="max-w-[140px] truncate">{user.name}</span>
+                                    </span>
+                                    <NavLink
+                                        to={dashboardPath}
+                                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                    >
+                                        <DashboardIcon className="h-4 w-4" />
+                                        <span>{dashboardLabel}</span>
+                                    </NavLink>
+                                    <Button
+                                        variant="secondary"
+                                        onClick={handleLogout}
+                                        className="px-3.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
+                                    >
+                                        <LogoutIcon className="h-4 w-4" />
+                                        <span>Đăng xuất</span>
+                                    </Button>
+                                </>
                             ) : (
                                 <>
                                     <NavLink to="/login" className={guestLinkClass}>
