@@ -5,6 +5,7 @@ import { useTheme } from "../context/ThemeContext";
 import useOwnerNotifications from "../hooks/useOwnerNotifications";
 import Button from "./Button";
 import DeleteAccountModal from "./DeleteAccountModal";
+import GuestFooter from "./GuestFooter";
 import {
     HomeIcon,
     DashboardIcon,
@@ -116,31 +117,43 @@ const Layout = () => {
         window.location.replace("/login");
     };
 
+    const isAuthPage = pathname === "/login" || pathname === "/register";
     const isPublicPage =
         pathname === "/" ||
+        pathname === "/rooms" ||
         pathname.startsWith("/rooms/") ||
-        pathname === "/login" ||
-        pathname === "/register";
+        pathname === "/huong-dan" ||
+        pathname === "/lien-he" ||
+        isAuthPage;
+
+    const subNavLinkClass = ({ isActive }) =>
+        `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+            isActive
+                ? "bg-brand-soft font-semibold text-brand dark:bg-emerald-500/20 dark:text-emerald-300"
+                : "text-ink/75 hover:bg-black/5 hover:text-ink dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+        }`;
 
     if (!user || isPublicPage) {
         const dashboardPath = user?.role === "owner" ? "/owner" : "/tenant";
         const dashboardLabel = user?.role === "owner" ? "Khu vực chủ trọ" : "Khu vực người thuê";
 
         return (
-            <div className="min-h-screen overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100">
-                <header className="sticky top-0 z-30 border-b border-black/5 bg-cream/90 backdrop-blur-xs dark:border-white/10 dark:bg-slate-950/90">
+            <div className="flex min-h-screen flex-col overflow-x-clip bg-cream text-ink dark:bg-slate-950 dark:text-slate-100">
+                <header className="sticky top-0 z-30 border-b border-black/5 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-slate-950/90">
                     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                        <div className="flex items-center gap-2.5">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink text-cream dark:bg-cream dark:text-ink">
+                        <Link to="/" className="flex items-center gap-2.5 focus-visible:outline-none">
+                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white shadow-xs dark:bg-emerald-500 dark:text-ink">
                                 <BuildingIcon className="h-5 w-5" />
                             </span>
-                            <h1 className="text-lg font-bold tracking-tight">Quản lý nhà trọ</h1>
-                        </div>
+                            <div>
+                                <h1 className="text-base font-bold tracking-tight sm:text-lg">Quản lý nhà trọ</h1>
+                            </div>
+                        </Link>
 
-                        <nav aria-label="Điều hướng chính" className="flex flex-wrap items-center gap-1.5">
+                        <nav aria-label="Tài khoản và giao diện" className="flex flex-wrap items-center gap-1.5">
                             <NavLink to="/" end className={guestLinkClass}>
                                 <HomeIcon className="h-4 w-4" />
-                                <span>Trang chủ</span>
+                                <span className="hidden sm:inline">Trang chủ</span>
                             </NavLink>
                             {user ? (
                                 <>
@@ -150,7 +163,7 @@ const Layout = () => {
                                     </span>
                                     <NavLink
                                         to={dashboardPath}
-                                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-85 dark:bg-cream dark:text-ink"
+                                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                                     >
                                         <DashboardIcon className="h-4 w-4" />
                                         <span>{dashboardLabel}</span>
@@ -161,7 +174,7 @@ const Layout = () => {
                                         className="px-3.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
                                     >
                                         <LogoutIcon className="h-4 w-4" />
-                                        <span>Đăng xuất</span>
+                                        <span className="hidden sm:inline">Đăng xuất</span>
                                     </Button>
                                 </>
                             ) : (
@@ -183,15 +196,34 @@ const Layout = () => {
                                 className="px-3.5"
                             >
                                 {theme === "light" ? <MoonIcon className="h-4 w-4" /> : <SunIcon className="h-4 w-4" />}
-                                <span>{theme === "light" ? "Tối" : "Sáng"}</span>
+                                <span className="hidden sm:inline">{theme === "light" ? "Tối" : "Sáng"}</span>
                             </Button>
                         </nav>
                     </div>
+
+                    {!isAuthPage && (
+                        <div className="border-t border-black/5 bg-cream/70 dark:border-white/10 dark:bg-slate-900/70">
+                            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+                                <nav aria-label="Menu khách" className="flex items-center gap-1 overflow-x-auto">
+                                    <NavLink to="/rooms" className={subNavLinkClass}>
+                                        Tìm phòng trống
+                                    </NavLink>
+                                    <NavLink to="/huong-dan" className={subNavLinkClass}>
+                                        Cách thuê phòng
+                                    </NavLink>
+                                    <NavLink to="/lien-he" className={subNavLinkClass}>
+                                        Liên hệ
+                                    </NavLink>
+                                </nav>
+                            </div>
+                        </div>
+                    )}
                 </header>
 
-                <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+                <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
                     <Outlet />
                 </main>
+                {!isAuthPage && <GuestFooter />}
             </div>
         );
     }

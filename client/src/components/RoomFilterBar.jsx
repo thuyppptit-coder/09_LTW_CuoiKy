@@ -7,11 +7,11 @@ const FIELDS = [
     ["maxArea", "Diện tích đến (m²)", "number"],
 ];
 
-const inputClass = "min-h-10 w-full rounded-xl border border-black/10 bg-white/70 px-4 py-2.5 text-sm text-ink tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
+const inputClass = "min-h-10 w-full rounded-xl border border-black/10 bg-cream/60 px-4 py-2.5 text-sm text-ink tabular-nums transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
 
 const RoomFilterBar = ({ filters, onChange, errors = {}, buildings = [] }) => (
     <form
-        className="mb-6 grid gap-4 rounded-3xl bg-cream-card p-5 sm:grid-cols-2 lg:grid-cols-4 dark:bg-slate-900"
+        className="mb-6 grid gap-4 rounded-3xl border border-black/10 bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-white/10 dark:bg-slate-900"
         onSubmit={(e) => e.preventDefault()}
     >
         {FIELDS.map(([name, label, type]) => (

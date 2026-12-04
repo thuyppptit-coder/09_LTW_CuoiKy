@@ -3,9 +3,13 @@
 @custom-variant desktop-fit (@media (min-width: 1024px) and (min-height: 760px));
 
 @theme {
-    --color-cream: #f6f1e7;
-    --color-cream-card: #efe9dc;
-    --color-ink: #141414;
+    --color-cream: #faf8f3;
+    --color-cream-card: #f2efe7;
+    --color-ink: #16221c;
+    --color-brand: #14532d;
+    --color-brand-hover: #166534;
+    --color-brand-soft: #e8f3ec;
+    --color-accent: #c98a2c;
     --color-pastel-pink: #f4b9d6;
     --color-pastel-blue: #b9c8ef;
     --color-pastel-yellow: #f5d86a;
