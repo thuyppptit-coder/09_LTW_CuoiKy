@@ -9,7 +9,15 @@ import InvoiceDetailModal from "../../components/InvoiceDetailModal";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { InvoiceIcon } from "../../components/Icons";
-import { STATUS_LABELS, NEXT_STATUS, ACTION_PATH } from "../../utils/invoiceStatus";
+import { STATUS_LABELS, NEXT_STATUS, ACTION_PATH, getTodayIso } from "../../utils/invoiceStatus";
+
+const DEFAULT_DUE_DAYS = 7;
+
+const getDefaultDueDate = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + DEFAULT_DUE_DAYS);
+    return d.toLocaleDateString("en-CA");
+};
 
 const filterInputClass =
     "min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
@@ -19,6 +27,8 @@ const Invoices = () => {
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
     const [confirming, setConfirming] = useState(null);
+    const [dueDate, setDueDate] = useState("");
+    const [modalError, setModalError] = useState("");
     const [detail, setDetail] = useState(null);
     const [actionError, setActionError] = useState("");
 
@@ -42,12 +52,28 @@ const Invoices = () => {
         setPage(1);
     };
 
+    const openConfirmModal = (invoice) => {
+        setActionError("");
+        setModalError("");
+        const todayIso = getTodayIso();
+        const savedIso = invoice.dueDate ? new Date(invoice.dueDate).toISOString().slice(0, 10) : "";
+        setDueDate(savedIso && savedIso >= todayIso ? savedIso : getDefaultDueDate());
+        setConfirming(invoice);
+    };
+
     const handleConfirm = async () => {
         setActionError("");
+        setModalError("");
+        if (confirming?.status === "draft" && dueDate && dueDate < getTodayIso()) {
+            setModalError("Hạn thanh toán không được trước ngày phát hành.");
+            return;
+        }
         try {
-            await api(`/invoices/${confirming._id}/${ACTION_PATH[confirming.status]}`, {
-                method: "PATCH",
-            });
+            const options = { method: "PATCH" };
+            if (confirming.status === "draft" && dueDate) {
+                options.body = { dueDate };
+            }
+            await api(`/invoices/${confirming._id}/${ACTION_PATH[confirming.status]}`, options);
             setConfirming(null);
             refetch();
         } catch (err) {
@@ -109,7 +135,7 @@ const Invoices = () => {
                             key={inv._id}
                             invoice={inv}
                             onDetail={setDetail}
-                            onAction={setConfirming}
+                            onAction={openConfirmModal}
                         />
                     ))}
                 </ul>
@@ -118,11 +144,33 @@ const Invoices = () => {
             <Pagination page={page} totalPages={data?.totalPages ?? 1} onPageChange={setPage} />
 
             <Modal open={!!confirming} title="Xác nhận" onClose={() => setConfirming(null)}>
-                <p className="mb-5 text-sm leading-relaxed">
+                <p className="mb-4 text-sm leading-relaxed">
                     Chuyển hóa đơn phòng <strong>{confirming?.roomId?.name ?? "—"}</strong> tháng{" "}
                     <strong className="tabular-nums">{confirming?.month}</strong> sang trạng thái{" "}
                     <strong>{confirming && STATUS_LABELS[NEXT_STATUS[confirming.status]]}</strong>?
                 </p>
+                {confirming?.status === "draft" && (
+                    <div className="mb-5 space-y-1.5">
+                        <label htmlFor="issue-due-date" className="block text-sm font-medium">
+                            Hạn thanh toán
+                        </label>
+                        <input
+                            id="issue-due-date"
+                            type="date"
+                            min={getTodayIso()}
+                            value={dueDate}
+                            onChange={(e) => {
+                                setDueDate(e.target.value);
+                                setModalError("");
+                            }}
+                            className={`${filterInputClass} w-full tabular-nums`}
+                        />
+                        <p className="text-xs opacity-70">Mặc định 7 ngày kể từ ngày phát hành.</p>
+                        {modalError && (
+                            <p className="text-xs font-medium text-rose-700 dark:text-rose-300">{modalError}</p>
+                        )}
+                    </div>
+                )}
                 <div className="flex justify-end gap-2">
                     <Button variant="secondary" onClick={() => setConfirming(null)}>Hủy</Button>
                     <Button onClick={handleConfirm}>Xác nhận</Button>

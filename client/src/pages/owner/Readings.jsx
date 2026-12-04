@@ -23,10 +23,12 @@ const Readings = () => {
     const rooms = useMemo(() => {
         const list = roomsRes.data?.data ?? [];
         const map = latestRes.data?.readings ?? {};
+        const existingMap = latestRes.data?.existingInvoices ?? {};
         return list.map((r) => ({
             ...r,
             electricOld: map[r._id]?.electricOld ?? 0,
             waterOld: map[r._id]?.waterOld ?? 0,
+            existingInvoice: existingMap[r._id] ?? null,
         }));
     }, [roomsRes.data, latestRes.data]);
 
@@ -38,17 +40,23 @@ const Readings = () => {
 
     const results = useMemo(
         () =>
-            rooms.map((room) => ({
-                room,
-                ...validateRow({
-                    electricOld: room.electricOld,
-                    waterOld: room.waterOld,
-                    ...values[room._id],
-                }),
-            })),
+            rooms.map((room) =>
+                room.existingInvoice
+                    ? { room, empty: true, errors: {} }
+                    : {
+                          room,
+                          ...validateRow({
+                              electricOld: room.electricOld,
+                              waterOld: room.waterOld,
+                              ...values[room._id],
+                          }),
+                      }
+            ),
         [rooms, values]
     );
 
+    const pendingRooms = rooms.filter((r) => !r.existingInvoice);
+    const invoicedCount = rooms.length - pendingRooms.length;
     const filled = results.filter((r) => !r.empty);
     const hasError = filled.some((r) => Object.keys(r.errors).length > 0);
 
@@ -133,7 +141,9 @@ const Readings = () => {
                     />
                 </div>
                 <p className="text-xs opacity-70 tabular-nums">
-                    Đã nhập {filled.length} / {rooms.length} phòng
+                    {invoicedCount > 0
+                        ? `Đã có hóa đơn: ${invoicedCount} / ${rooms.length} phòng · Đang nhập mới: ${filled.length}`
+                        : `Đã nhập ${filled.length} / ${rooms.length} phòng`}
                 </p>
             </div>
 
@@ -163,7 +173,7 @@ const Readings = () => {
                                     <th className="px-3 pb-3 font-medium">Nước cũ</th>
                                     <th className="px-3 pb-3 font-medium">Nước mới</th>
                                     <th className="px-3 pb-3 font-medium">Đã dùng</th>
-                                    <th className="px-3 pb-3 font-medium">Server</th>
+                                    <th className="px-3 pb-3 font-medium">Trạng thái</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-black/10 dark:divide-white/10">
@@ -197,8 +207,12 @@ const Readings = () => {
             )}
 
             <div>
-                <Button onClick={handleSave} disabled={saving}>
-                    {saving ? "Đang lưu..." : "Lưu hóa đơn"}
+                <Button onClick={handleSave} disabled={saving || pendingRooms.length === 0}>
+                    {saving
+                        ? "Đang lưu..."
+                        : rooms.length > 0 && pendingRooms.length === 0
+                          ? "Đã lập đủ hóa đơn tháng này"
+                          : "Lưu hóa đơn"}
                 </Button>
             </div>
         </div>
