@@ -32,8 +32,8 @@ const empty = {
     message: "",
 };
 
-const ContactForm = ({ roomId = null }) => {
-    const [form, setForm] = useState(empty);
+const ContactForm = ({ roomId = null, defaultMessage = "" }) => {
+    const [form, setForm] = useState({ ...empty, message: defaultMessage });
     const [errors, setErrors] = useState({});
     const [result, setResult] = useState({ type: "", text: "" });
     const [submitting, setSubmitting] = useState(false);
@@ -67,7 +67,7 @@ const ContactForm = ({ roomId = null }) => {
                 },
             });
             setForm(empty);
-            setResult({ type: "ok", text: "Gửi liên hệ thành công. Chủ trọ sẽ liên lạc lại với bạn đúng khung giờ đã chọn." });
+            setResult({ type: "ok", text: "Gửi liên hệ thành công. Chúng tôi sẽ liên lạc lại với bạn đúng khung giờ đã chọn." });
         } catch (err) {
             setResult({ type: "error", text: err.message });
         } finally {

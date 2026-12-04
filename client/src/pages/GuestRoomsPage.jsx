@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchRooms } from "../features/rooms/roomSlice";
 import { useDebounce } from "../hooks/useDebounce";
@@ -10,7 +10,7 @@ import Pagination from "../components/Pagination";
 import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 import Button from "../components/Button";
-import { ArrowRightIcon, ContactIcon, RoomIcon } from "../components/Icons";
+import { RoomIcon } from "../components/Icons";
 
 const CARD_TONES = ["pink", "blue", "yellow"];
 const EMPTY_FILTERS = {
@@ -127,29 +127,6 @@ function GuestRoomsContent({ initialBuildingId, initialRegion, onClearSearchPara
                 )}
 
                 <Pagination page={pagination.page} totalPages={pagination.totalPages} onPageChange={setPage} />
-            </section>
-
-            <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs sm:p-7 dark:border-white/10 dark:bg-slate-900">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5">
-                        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
-                            <ContactIcon className="h-5 w-5" />
-                        </span>
-                        <div>
-                            <h2 className="text-lg font-bold">Cần tư vấn hoặc đặt lịch xem phòng?</h2>
-                            <p className="mt-0.5 text-sm text-ink/70 dark:text-slate-300">
-                                Chuyển sang trang Liên hệ để gọi điện, nhắn Zalo hoặc để lại khung giờ tiện nghe máy cho chủ trọ.
-                            </p>
-                        </div>
-                    </div>
-                    <Link
-                        to="/lien-he"
-                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
-                    >
-                        <span>Liên hệ ngay</span>
-                        <ArrowRightIcon className="h-4 w-4" />
-                    </Link>
-                </div>
             </section>
         </div>
     );

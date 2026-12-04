@@ -22,10 +22,10 @@ const ContactPage = () => {
                     Liên hệ & Hẹn xem phòng
                 </p>
                 <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
-                    Kết nối trực tiếp với chủ trọ
+                    Liên hệ trực tiếp chính chủ
                 </h1>
                 <p className="mt-1.5 text-sm text-ink/70 dark:text-slate-300">
-                    Bạn có thể gọi điện, nhắn Zalo trực tiếp hoặc để lại số điện thoại kèm khung giờ tiện nghe máy.
+                    Toàn bộ các dãy trọ đều do chúng tôi trực tiếp quản lý. Bạn có thể gọi điện, nhắn Zalo hoặc để lại SĐT kèm khung giờ tiện nghe máy.
                 </p>
             </div>
 
@@ -35,14 +35,14 @@ const ContactPage = () => {
                         <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-emerald-300">
                             <PhoneIcon className="h-5 w-5" />
                         </span>
-                        <h2 className="mt-4 text-xl font-bold">Liên hệ trực tiếp</h2>
+                        <h2 className="mt-4 text-xl font-bold">Gọi điện hoặc nhắn Zalo</h2>
                         <p className="mt-1 text-sm text-emerald-100/80">
-                            Chủ động gọi hoặc nhắn Zalo nếu bạn ngại nghe số lạ khi chủ trọ gọi lại.
+                            Chủ động gọi hoặc nhắn Zalo trực tiếp cho chúng tôi để được gửi định vị và giữ lịch xem phòng miễn phí.
                         </p>
 
                         <div className="mt-5 space-y-2.5 text-sm">
                             {owner?.name && (
-                                <p className="font-semibold text-white">Chủ trọ: {owner.name}</p>
+                                <p className="font-semibold text-white">Quản lý trực tiếp: {owner.name}</p>
                             )}
                             {owner?.email && (
                                 <p className="text-emerald-100/85">
@@ -85,7 +85,7 @@ const ContactPage = () => {
                     {buildings.length > 0 && (
                         <div className="rounded-3xl border border-black/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900">
                             <h3 className="text-sm font-bold uppercase tracking-wide text-ink/75 dark:text-slate-300">
-                                Địa chỉ các dãy trọ
+                                Hệ thống {buildings.length} dãy trọ của chúng tôi
                             </h3>
                             <ul className="mt-3 space-y-3">
                                 {buildings.map((building) => (
@@ -98,10 +98,10 @@ const ContactPage = () => {
                                             </div>
                                         </div>
                                         <Link
-                                            to={`/rooms?buildingId=${building._id}`}
+                                            to={`/buildings/${building._id}`}
                                             className="shrink-0 text-xs font-semibold text-brand hover:underline dark:text-emerald-400"
                                         >
-                                            Xem phòng
+                                            Xem dãy trọ
                                         </Link>
                                     </li>
                                 ))}
@@ -116,9 +116,9 @@ const ContactPage = () => {
                             <ContactIcon className="h-5 w-5" />
                         </span>
                         <div>
-                            <h2 className="text-xl font-bold">Để lại thông tin liên hệ</h2>
+                            <h2 className="text-xl font-bold">Để lại thông tin hẹn xem phòng</h2>
                             <p className="mt-1 text-sm text-ink/70 dark:text-slate-300">
-                                Điền biểu mẫu dưới đây — chủ trọ sẽ nhận được thông báo ngay trong mục Liên hệ để phản hồi đúng khung giờ bạn chọn.
+                                Điền biểu mẫu dưới đây — chúng tôi sẽ nhận thông báo ngay và liên hệ xác nhận đúng khung giờ bạn chọn.
                             </p>
                         </div>
                     </div>
