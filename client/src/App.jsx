@@ -3,6 +3,8 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import GuestRoomsPage from "./pages/GuestRoomsPage";
+import HowToRentPage from "./pages/HowToRentPage";
+import ContactPage from "./pages/ContactPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { ProfilePage, ChangePasswordPage } from "./pages/Account";
@@ -31,6 +33,8 @@ const App = () => (
       <Route path="register" element={<Register />} />
       <Route path="rooms" element={<GuestRoomsPage />} />
       <Route path="rooms/:id" element={<RoomDetail />} />
+      <Route path="huong-dan" element={<HowToRentPage />} />
+      <Route path="lien-he" element={<ContactPage />} />
 
       {/* Chỉ chủ trọ */}
       <Route element={<ProtectedRoute roles={["owner"]} />}>
