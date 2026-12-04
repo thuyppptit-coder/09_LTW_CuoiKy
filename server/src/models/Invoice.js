@@ -41,6 +41,7 @@ const invoiceSchema = new mongoose.Schema(
             default: "draft",
         },
         issuedAt: { type: Date },
+        dueDate: { type: Date }, // MỚI: hạn thanh toán (hóa đơn cũ có thể chưa có)
         paidAt: { type: Date },
     },
     { timestamps: true }

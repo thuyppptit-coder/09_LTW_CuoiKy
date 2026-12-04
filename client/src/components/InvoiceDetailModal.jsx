@@ -1,8 +1,11 @@
 import Modal from "./Modal";
 import Button from "./Button";
-import { formatMoney } from "../utils/invoiceStatus";
+import Badge from "./Badge";
+import { formatDate } from "../utils/format";
+import { formatMoney, isInvoiceOverdue } from "../utils/invoiceStatus";
 
 const InvoiceDetailModal = ({ invoice, onClose }) => {
+    const overdue = isInvoiceOverdue(invoice);
     const handlePrint = () => {
         const oldTitle = document.title;
         document.title = `hoa-don-${invoice.month}-${invoice.roomId?.name ?? "phong"}`;
@@ -59,6 +62,23 @@ const InvoiceDetailModal = ({ invoice, onClose }) => {
                                 <span>Tổng cộng</span>
                                 <span className="tabular-nums">{formatMoney(invoice.total)}</span>
                             </li>
+                            {invoice.issuedAt && (
+                                <li className="flex justify-between gap-4 py-2.5">
+                                    <span className="opacity-70">Ngày phát hành</span>
+                                    <span className="font-medium tabular-nums">
+                                        {new Date(invoice.issuedAt).toLocaleDateString("vi-VN")}
+                                    </span>
+                                </li>
+                            )}
+                            {(invoice.dueDate || invoice.status === "issued") && (
+                                <li className="flex items-center justify-between gap-4 py-2.5">
+                                    <span className="opacity-70">Hạn thanh toán</span>
+                                    <span className="flex items-center gap-2 font-medium tabular-nums">
+                                        <span>{invoice.dueDate ? formatDate(invoice.dueDate) : "Chưa cập nhật"}</span>
+                                        {overdue && <Badge color="red">Quá hạn</Badge>}
+                                    </span>
+                                </li>
+                            )}
                             {invoice.paidAt && (
                                 <li className="border-t-0 pt-3">
                                     <span className="inline-flex rounded-full bg-pastel-green/25 px-3 py-1 text-xs font-medium text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-200">

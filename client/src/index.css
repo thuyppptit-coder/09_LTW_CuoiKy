@@ -44,7 +44,7 @@
     }
 }
 
-/* In hóa đơn: chỉ in phần .print-area, ẩn menu, nút và nền modal */
+/* In hóa đơn: chỉ in phần .print-area trên nền trắng chữ đen, thoát khung Modal */
 @media print {
     body * {
         visibility: hidden;
@@ -54,12 +54,17 @@
         visibility: visible;
     }
     .print-area {
-        position: absolute;
+        position: fixed;
         left: 0;
         top: 0;
+        right: 0;
         width: 100%;
         padding: 24px;
-        background: #fff;
-        color: #000;
+        background: #fff !important;
+        color: #000 !important;
+    }
+    .print-area * {
+        color: #000 !important;
+        border-color: #cbd5e1 !important;
     }
 }

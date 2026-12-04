@@ -21,6 +21,7 @@ export const getSummary = asyncHandler(async (req, res) => {
 export const getOverdue = asyncHandler(async (req, res) => {
     const overdue = await Invoice.aggregate([
         { $match: { status: "issued" } },
+        { $sort: { month: 1 } },
         {
             $group: {
                 _id: "$roomId",
@@ -90,29 +91,46 @@ export const getRevenue = asyncHandler(async (req, res) => {
 });
 
 // GET /api/stats/latest-readings?month=2026-12 (owner)
-// Chỉ số điện/nước mới nhất của các tháng TRƯỚC `month`, theo từng phòng.
-// Bảng nhập chỉ số dùng làm "chỉ số cũ" cho tháng đang nhập.
+// Chỉ số điện/nước mới nhất của các tháng TRƯỚC `month`, theo từng phòng,
+// kèm danh sách phòng đã có hóa đơn ngay trong `month` để UI tránh nhập trùng.
 export const getLatestReadings = asyncHandler(async (req, res) => {
-    const match = {};
-    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || "")) {
-        match.month = { $lt: req.query.month };
-    }
+    const hasMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || "");
+    const match = hasMonth ? { month: { $lt: req.query.month } } : {};
 
-    const rows = await Invoice.aggregate([
-        { $match: match },
-        { $sort: { month: -1 } },
-        {
-            $group: {
-                _id: "$roomId",
-                electricOld: { $first: "$electricNew" },
-                waterOld: { $first: "$waterNew" },
+    const [rows, monthInvoices] = await Promise.all([
+        Invoice.aggregate([
+            { $match: match },
+            { $sort: { month: -1 } },
+            {
+                $group: {
+                    _id: "$roomId",
+                    electricOld: { $first: "$electricNew" },
+                    waterOld: { $first: "$waterNew" },
+                },
             },
-        },
+        ]),
+        hasMonth
+            ? Invoice.find({ month: req.query.month })
+                  .select("roomId status electricNew waterNew total")
+                  .lean()
+            : [],
     ]);
 
     const readings = Object.fromEntries(
         rows.map((r) => [String(r._id), { electricOld: r.electricOld, waterOld: r.waterOld }])
     );
+    const existingInvoices = Object.fromEntries(
+        monthInvoices.map((inv) => [
+            String(inv.roomId),
+            {
+                _id: inv._id,
+                status: inv.status,
+                electricNew: inv.electricNew,
+                waterNew: inv.waterNew,
+                total: inv.total,
+            },
+        ])
+    );
 
-    res.json({ readings });
+    res.json({ readings, existingInvoices });
 });
