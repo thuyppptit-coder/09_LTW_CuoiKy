@@ -1,4 +1,4 @@
-import heroImage from "../assets/hero.png";
+import heroImage from "../assets/hero.jpg";
 import { imageUrl } from "../utils/imageUrl";
 
 const ImageGallery = ({ images = [], alt = "Ảnh nhà trọ", className = "" }) => {
@@ -10,8 +10,10 @@ const ImageGallery = ({ images = [], alt = "Ảnh nhà trọ", className = "" })
             {sources.map((source, index) => (
                 <img
                     key={`${source}-${index}`}
-                    src={source === heroImage ? heroImage : imageUrl(source)}
+                    src={source === heroImage ? heroImage : imageUrl(source, 600)}
                     alt={`${alt} ${index + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     onError={(event) => {
                         event.currentTarget.onerror = null;
                         event.currentTarget.src = heroImage;

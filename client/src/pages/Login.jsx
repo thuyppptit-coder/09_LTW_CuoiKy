@@ -57,7 +57,7 @@ const Login = () => {
                         Quản lý nhà trọ gọn gàng và minh bạch mỗi tháng.
                     </h2>
                     <p className="mt-3 text-sm leading-relaxed text-white/70">
-                        Dành cho chủ trọ và người thuê theo dõi phòng ở, hợp đồng, hóa đơn điện nước và sửa chữa trên cùng một nơi.
+                        Cổng quản lý và tra cứu dành riêng cho hệ thống nhà trọ của chúng tôi — theo dõi phòng ở, hợp đồng, hóa đơn điện nước và yêu cầu sửa chữa tập trung tại một nơi.
                     </p>
                 </div>
 
