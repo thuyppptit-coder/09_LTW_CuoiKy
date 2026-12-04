@@ -39,7 +39,6 @@ const OWNER_MENU = [
 const TENANT_MENU = [
     { to: "/", label: "Trang chủ", icon: HomeIcon, end: true },
     { to: "/tenant", label: "Phòng và hợp đồng", icon: RoomIcon, end: true },
-    { to: "/rooms", label: "Phòng trống", icon: HomeIcon },
     { to: "/tenant/invoices", label: "Hóa đơn", icon: InvoiceIcon },
     { to: "/tenant/repairs", label: "Sửa chữa", icon: RepairIcon },
 ];
@@ -49,6 +48,13 @@ const sidebarLinkClass = ({ isActive }) =>
         isActive
             ? "bg-cream font-semibold text-ink"
             : "text-white/75 hover:bg-white/10 hover:text-white"
+    }`;
+
+const tenantSidebarLinkClass = ({ isActive }) =>
+    `flex min-h-10 items-center gap-3 rounded-2xl px-4 py-2.5 text-sm transition-colors ${
+        isActive
+            ? "bg-brand-soft font-semibold text-brand dark:bg-emerald-500/20 dark:text-emerald-300"
+            : "text-ink/75 hover:bg-cream-card hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
     }`;
 
 const getPageTitle = (pathname, role) => {
@@ -137,6 +143,7 @@ const Layout = () => {
         );
     }
 
+    const isTenant = user.role === "tenant";
     const menuItems = user.role === "owner" ? OWNER_MENU : TENANT_MENU;
     const pageTitle = getPageTitle(pathname, user.role);
     const isOwnerDashboard = pathname === "/owner";
@@ -147,17 +154,33 @@ const Layout = () => {
         <div className="flex h-full flex-col p-4">
             <div className="mb-6 flex items-center justify-between gap-2 px-2 pt-1">
                 <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pastel-yellow text-ink">
+                    <span
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center ${
+                            isTenant
+                                ? "rounded-xl bg-brand text-white shadow-xs dark:bg-emerald-500 dark:text-ink"
+                                : "rounded-full bg-pastel-yellow text-ink"
+                        }`}
+                    >
                         <BuildingIcon className="h-5 w-5" />
                     </span>
-                    <span className="text-base font-bold tracking-tight text-white">Quản lý nhà trọ</span>
+                    <span
+                        className={`text-base font-bold tracking-tight ${
+                            isTenant ? "text-ink dark:text-white" : "text-white"
+                        }`}
+                    >
+                        Quản lý nhà trọ
+                    </span>
                 </div>
                 {onNavigate && (
                     <button
                         type="button"
                         onClick={onNavigate}
                         aria-label="Đóng menu"
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+                        className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors lg:hidden ${
+                            isTenant
+                                ? "text-ink/70 hover:bg-cream-card hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800"
+                                : "text-white/80 hover:bg-white/10 hover:text-white"
+                        }`}
                     >
                         <CloseIcon className="h-5 w-5" />
                     </button>
@@ -173,7 +196,7 @@ const Layout = () => {
                             to={to}
                             end={end}
                             onClick={onNavigate}
-                            className={sidebarLinkClass}
+                            className={isTenant ? tenantSidebarLinkClass : sidebarLinkClass}
                         >
                             <Icon className="h-5 w-5 shrink-0" />
                             <span className="flex-1 truncate">{label}</span>
@@ -198,7 +221,13 @@ const Layout = () => {
                 isOwnerDashboard ? "desktop-fit:h-dvh desktop-fit:overflow-hidden" : ""
             }`}
         >
-            <aside className="hidden w-60 shrink-0 bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col dark:border-r dark:border-white/10">
+            <aside
+                className={`hidden w-60 shrink-0 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
+                    isTenant
+                        ? "border-r border-black/10 bg-white text-ink dark:border-white/10 dark:bg-slate-900 dark:text-slate-100"
+                        : "bg-ink text-white dark:border-r dark:border-white/10"
+                }`}
+            >
                 {renderSidebarBody(undefined)}
             </aside>
 
@@ -211,7 +240,11 @@ const Layout = () => {
                     />
                     <aside
                         aria-label="Menu di động"
-                        className="relative z-10 flex h-full w-64 max-w-[82vw] flex-col bg-ink text-white shadow-xl"
+                        className={`relative z-10 flex h-full w-64 max-w-[82vw] flex-col shadow-xl ${
+                            isTenant
+                                ? "bg-white text-ink dark:bg-slate-900 dark:text-slate-100"
+                                : "bg-ink text-white"
+                        }`}
                     >
                         {renderSidebarBody(() => setMenuOpen(false))}
                     </aside>
