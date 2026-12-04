@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../services/api';
+import { notifyOwnerCountsChanged } from '../../hooks/useOwnerNotifications';
 
 // api tự gắn token và trả thẳng JSON { data: ... }, lỗi ném Error có message từ server
 export const fetchContracts = createAsyncThunk('contracts/fetchAll', async (params = {}, thunkAPI) => {
@@ -26,6 +27,7 @@ export const createContract = createAsyncThunk('contracts/create', async (payloa
 export const endContract = createAsyncThunk('contracts/end', async ({ contractId, ...body }, thunkAPI) => {
   try {
     const res = await api(`/contracts/${contractId}/end`, { method: 'PATCH', body });
+    notifyOwnerCountsChanged();
     return res.data;
   } catch (err) {
     return thunkAPI.rejectWithValue(err.message || 'Lỗi kết thúc hợp đồng');

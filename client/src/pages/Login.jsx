@@ -48,7 +48,7 @@ const Login = () => {
 
     return (
         <div className="mx-auto grid max-w-4xl items-stretch gap-6 py-4 lg:grid-cols-2 lg:py-10">
-            <section className="hidden flex-col justify-between rounded-3xl bg-ink p-8 text-white lg:flex">
+            <section className="hidden flex-col justify-between rounded-3xl bg-ink p-8 text-white lg:flex dark:border dark:border-white/10">
                 <div>
                     <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-pastel-yellow text-ink">
                         <BuildingIcon className="h-6 w-6" />

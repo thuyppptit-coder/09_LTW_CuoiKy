@@ -5,45 +5,78 @@ import Badge from "../../components/Badge";
 import Pagination from "../../components/Pagination";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
+import MonthPicker from "../../components/MonthPicker";
 import { InvoiceIcon, ChevronRightIcon } from "../../components/Icons";
-import { formatMoney, formatMonth } from "../../utils/format";
+import { formatMoney, formatMonth, formatDate } from "../../utils/format";
 import { INVOICE_LABELS, INVOICE_COLORS } from "../../utils/tenantInvoiceStatus";
 
+const getCurrentMonth = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    return `${year}-${month}`;
+};
+
+const selectClass =
+    "min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
+
 const Invoices = () => {
+    const [month, setMonth] = useState(getCurrentMonth);
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
 
     const path = useMemo(() => {
-        const query = new URLSearchParams({ page, limit: 6 });
+        const query = new URLSearchParams({ page, limit: 6, month });
         if (status) query.set("status", status);
         return `/invoices/mine?${query}`;
-    }, [status, page]);
+    }, [month, status, page]);
 
     const { data, loading, error } = useFetch(path);
     const invoices = data?.invoices ?? [];
+    const availableMonths = data?.months ?? [];
 
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center gap-3">
-                    <label htmlFor="status" className="text-sm font-medium opacity-75">
-                        Trạng thái:
-                    </label>
-                    <select
-                        id="status"
-                        value={status}
-                        onChange={(e) => {
-                            setStatus(e.target.value);
-                            setPage(1);
-                        }}
-                        className="min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20"
-                    >
-                        <option value="">Tất cả</option>
-                        {Object.entries(INVOICE_LABELS).map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                        ))}
-                    </select>
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="invoice-month" className="text-sm font-medium opacity-75">
+                            Tháng:
+                        </label>
+                        <MonthPicker
+                            id="invoice-month"
+                            value={month}
+                            onChange={(nextMonth) => {
+                                setMonth(nextMonth);
+                                setPage(1);
+                            }}
+                        />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="status" className="text-sm font-medium opacity-75">
+                            Trạng thái:
+                        </label>
+                        <select
+                            id="status"
+                            value={status}
+                            onChange={(e) => {
+                                setStatus(e.target.value);
+                                setPage(1);
+                            }}
+                            className={selectClass}
+                        >
+                            <option value="">Tất cả</option>
+                            {Object.entries(INVOICE_LABELS).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
+                    </div>
                 </div>
+
+                <p className="text-xs font-medium opacity-70">
+                    Đang xem: <span className="font-semibold">{formatMonth(month)}</span>
+                </p>
             </div>
 
             {error && (
@@ -57,7 +90,12 @@ const Invoices = () => {
             ) : invoices.length === 0 ? (
                 <EmptyState
                     icon={<InvoiceIcon className="h-6 w-6" />}
-                    title="Chưa có hóa đơn nào."
+                    title={`Không có hóa đơn cho ${formatMonth(month)}.`}
+                    description={
+                        availableMonths.length > 0
+                            ? `Bấm biểu tượng lịch để chọn tháng khác (gần nhất có hóa đơn: ${formatMonth(availableMonths[0])}).`
+                            : undefined
+                    }
                 />
             ) : (
                 <ul className="space-y-3">
@@ -73,7 +111,10 @@ const Invoices = () => {
                                     </span>
                                     <div>
                                         <p className="text-base font-bold tracking-tight">{formatMonth(inv.month)}</p>
-                                        <p className="text-sm opacity-70">Phòng {inv.roomId?.name}</p>
+                                        <p className="text-sm opacity-70">
+                                            Phòng {inv.roomId?.name || "—"}
+                                            {inv.dueDate ? ` · Hạn trả: ${formatDate(inv.dueDate)}` : ""}
+                                        </p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">

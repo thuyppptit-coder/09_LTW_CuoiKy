@@ -177,3 +177,40 @@ export const EyeOffIcon = ({ className = "h-5 w-5" }) => (
         <path d="M2 2l20 20" />
     </svg>
 );
+
+export const UserIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 20a8 8 0 0 1 16 0" />
+    </svg>
+);
+
+export const BellIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </svg>
+);
+
+export const LockIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <rect x="4" y="11" width="16" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+);
+
+export const TrashIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <path d="M3 6h18" />
+        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6M14 11v6" />
+    </svg>
+);
+
+export const CalendarIcon = ({ className = "h-5 w-5" }) => (
+    <svg {...base} className={className}>
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
+);
