@@ -48,7 +48,7 @@ const DeleteAccountModal = ({ open, onClose }) => {
         <Modal open={open} title="Xác nhận xóa tài khoản" onClose={handleClose}>
             <form onSubmit={handleSubmit} noValidate>
                 <p className="mb-4 text-sm leading-relaxed opacity-85">
-                    Thao tác này sẽ xóa vĩnh viễn tài khoản của bạn và không thể hoàn tác. Bạn chỉ có thể xóa khi không còn hợp đồng thuê đang hiệu lực.
+                    Thao tác này sẽ xóa tài khoản của bạn và không thể hoàn tác. Nếu bạn từng thuê phòng, họ tên, số điện thoại và lịch sử giao dịch vẫn được lưu cho chủ trọ. Bạn chỉ có thể xóa khi không còn hợp đồng đang hiệu lực và hóa đơn chưa thanh toán.
                 </p>
                 <InputField
                     label="Mật khẩu xác nhận"

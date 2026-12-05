@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import useFetch from "../../hooks/useFetch";
+import { useDebounce } from "../../hooks/useDebounce";
 import StatCard from "../../components/StatCard";
 import RevenueChart from "../../components/RevenueChart";
 import Badge from "../../components/Badge";
@@ -86,11 +87,15 @@ const RoomDonut = ({ rooms }) => {
 };
 
 const Dashboard = () => {
-    const [year, setYear] = useState(new Date().getFullYear());
+    const [yearInput, setYearInput] = useState(() => String(new Date().getFullYear()));
+    // Chờ người dùng gõ xong và chỉ gọi API khi năm hợp lệ
+    const year = useDebounce(yearInput, 500);
+    const isValidYear = /^\d{4}$/.test(year) && Number(year) >= 2000 && Number(year) <= 2100;
 
     const summary = useFetch("/stats/summary");
     const overdue = useFetch("/stats/overdue");
-    const revenue = useFetch(`/stats/revenue?year=${year}`);
+    const revenue = useFetch(isValidYear ? `/stats/revenue?year=${year}` : null);
+    const shownYear = revenue.data?.year ?? "—";
     const recentInvoices = useFetch("/invoices?page=1&limit=5");
 
     const rooms = summary.data?.rooms ?? { available: 0, occupied: 0, maintenance: 0 };
@@ -116,7 +121,7 @@ const Dashboard = () => {
                 <StatCard
                     label="Doanh thu đã thu"
                     value={formatMoney(revenue.data?.totalRevenue)}
-                    hint={`Năm ${year}`}
+                    hint={`Năm ${shownYear}`}
                     tone="pink"
                     icon={<WalletIcon className="h-4 w-4" />}
                 />
@@ -190,7 +195,7 @@ const Dashboard = () => {
                     <section className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-cream-card p-4 dark:bg-slate-900">
                         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-baseline gap-2">
-                                <h2 className="text-base font-bold tracking-tight">Doanh thu năm {year}</h2>
+                                <h2 className="text-base font-bold tracking-tight">Doanh thu năm {shownYear}</h2>
                                 <span className="text-xs font-semibold text-pastel-green tabular-nums">
                                     {formatMoney(revenue.data?.totalRevenue)}
                                 </span>
@@ -202,8 +207,8 @@ const Dashboard = () => {
                                     type="number"
                                     min="2000"
                                     max="2100"
-                                    value={year}
-                                    onChange={(e) => setYear(e.target.value)}
+                                    value={yearInput}
+                                    onChange={(e) => setYearInput(e.target.value)}
                                     className="min-h-10 w-24 rounded-xl border border-black/10 bg-white/70 px-3 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70"
                                 />
                             </div>
