@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import useFetch from "../../hooks/useFetch";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -22,9 +22,22 @@ const selectClass =
     "min-h-10 rounded-xl border border-black/10 bg-cream/60 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-emerald-400/25";
 
 const Invoices = () => {
-    const [month, setMonth] = useState(getCurrentMonth);
-    const [status, setStatus] = useState("");
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialStatusParam = searchParams.get("status") || "";
+    const hasExplicitStatus = initialStatusParam === "issued" || initialStatusParam === "paid";
+
+    const [monthOverride, setMonthOverride] = useState(() => (hasExplicitStatus ? "all" : null));
+    const [statusOverride, setStatusOverride] = useState(() => (hasExplicitStatus ? initialStatusParam : null));
     const [page, setPage] = useState(1);
+
+    // Nếu vào trang không có query filter và đang có hóa đơn chưa thanh toán → mặc định lọc "Chưa thanh toán"
+    const { data: unpaidCheck } = useFetch(
+        hasExplicitStatus ? null : "/invoices/mine?month=all&status=issued&limit=1"
+    );
+
+    const hasUnpaidDefault = !hasExplicitStatus && (unpaidCheck?.invoices ?? []).length > 0;
+    const month = monthOverride ?? (hasUnpaidDefault ? "all" : getCurrentMonth());
+    const status = statusOverride ?? (hasUnpaidDefault ? "issued" : "");
 
     const isAllMonths = month === "all";
 
@@ -39,7 +52,7 @@ const Invoices = () => {
     const availableMonths = data?.months ?? [];
 
     const handleShowAll = () => {
-        setMonth("all");
+        setMonthOverride("all");
         setPage(1);
     };
 
@@ -55,7 +68,7 @@ const Invoices = () => {
                             id="invoice-month"
                             value={month}
                             onChange={(nextMonth) => {
-                                setMonth(nextMonth);
+                                setMonthOverride(nextMonth);
                                 setPage(1);
                             }}
                         />
@@ -77,8 +90,14 @@ const Invoices = () => {
                             id="status"
                             value={status}
                             onChange={(e) => {
-                                setStatus(e.target.value);
+                                const nextStatus = e.target.value;
+                                setStatusOverride(nextStatus);
                                 setPage(1);
+                                if (nextStatus) {
+                                    setSearchParams({ status: nextStatus }, { replace: true });
+                                } else {
+                                    setSearchParams({}, { replace: true });
+                                }
                             }}
                             className={selectClass}
                         >
