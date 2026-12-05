@@ -13,9 +13,40 @@ const ReadingRow = ({ room, values, errors, serverError, onChange, registerInput
     const electricNew = existing ? String(existing.electricNew) : (values?.electricNew ?? "");
     const waterNew = existing ? String(existing.waterNew) : (values?.waterNew ?? "");
 
-    const electricUsed = electricNew !== "" ? Number(electricNew) - room.electricOld : null;
-    const waterUsed = waterNew !== "" ? Number(waterNew) - room.waterOld : null;
-    const hasRowError = !existing && Boolean(errors.electricNew || errors.waterNew || serverError);
+    const editableOld = room.oldEditable && !existing;
+    const electricOld = editableOld ? (values?.electricOld ?? "") : room.electricOld;
+    const waterOld = editableOld ? (values?.waterOld ?? "") : room.waterOld;
+
+    const electricUsed =
+        electricNew !== "" && electricOld !== "" ? Number(electricNew) - Number(electricOld) : null;
+    const waterUsed =
+        waterNew !== "" && waterOld !== "" ? Number(waterNew) - Number(waterOld) : null;
+    const hasRowError =
+        !existing &&
+        Boolean(errors.electricOld || errors.waterOld || errors.electricNew || errors.waterNew || serverError);
+
+    // Chỉ số cũ: cố định (lấy từ hóa đơn tháng trước) hoặc cho nhập nếu là hóa đơn đầu tiên của phòng
+    const renderOld = (field, label, value, error) => {
+        if (!editableOld) {
+            return <td className="whitespace-nowrap px-3 py-3 opacity-75 tabular-nums">{value}</td>;
+        }
+        return (
+            <td className="px-3 py-3">
+                <input
+                    ref={(el) => registerInput?.(`${room._id}:${field}`, el)}
+                    type="number"
+                    min="0"
+                    aria-label={`${label} cũ phòng ${room.name}`}
+                    value={value}
+                    onChange={(e) => onChange(room._id, field, e.target.value)}
+                    className={inputClass(error)}
+                />
+                {error && (
+                    <p className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">{error}</p>
+                )}
+            </td>
+        );
+    };
 
     const renderStatus = () => {
         if (existing) {
@@ -28,7 +59,7 @@ const ReadingRow = ({ room, values, errors, serverError, onChange, registerInput
         if (serverError) {
             return <span className="text-xs font-medium text-rose-700 dark:text-rose-300">{serverError}</span>;
         }
-        if (errors.electricNew || errors.waterNew) {
+        if (errors.electricOld || errors.waterOld || errors.electricNew || errors.waterNew) {
             return <Badge color="red">Chưa hợp lệ</Badge>;
         }
         if (electricNew !== "" && waterNew !== "") {
@@ -49,7 +80,7 @@ const ReadingRow = ({ room, values, errors, serverError, onChange, registerInput
         >
             <td className="whitespace-nowrap px-3 py-3 font-semibold">{room.name}</td>
 
-            <td className="whitespace-nowrap px-3 py-3 opacity-75 tabular-nums">{room.electricOld}</td>
+            {renderOld("electricOld", "Điện", electricOld, errors.electricOld)}
             <td className="px-3 py-3">
                 <input
                     ref={(el) => registerInput?.(`${room._id}:electricNew`, el)}
@@ -69,7 +100,7 @@ const ReadingRow = ({ room, values, errors, serverError, onChange, registerInput
                 {electricUsed !== null && electricUsed >= 0 ? electricUsed : "—"}
             </td>
 
-            <td className="whitespace-nowrap px-3 py-3 opacity-75 tabular-nums">{room.waterOld}</td>
+            {renderOld("waterOld", "Nước", waterOld, errors.waterOld)}
             <td className="px-3 py-3">
                 <input
                     ref={(el) => registerInput?.(`${room._id}:waterNew`, el)}

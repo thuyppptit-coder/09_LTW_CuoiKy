@@ -3,6 +3,16 @@ import Room from "../models/Room.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_DUE_DAYS = 7; // khớp invoiceController: hóa đơn cũ không có hạn thì coi hạn = ngày phát hành + 7 ngày
+
+// 0 giờ UTC của ngày hôm nay theo giờ Việt Nam (cùng kiểu lưu với dueDate: ngày ở 0 giờ UTC)
+const getTodayVnUtc = () => {
+    const vnNow = new Date(Date.now() + VN_OFFSET_MS);
+    return new Date(Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate()));
+};
+
 export const getSummary = asyncHandler(async (req, res) => {
     const rooms = { available: 0, occupied: 0, maintenance: 0 };
 
@@ -18,9 +28,21 @@ export const getSummary = asyncHandler(async (req, res) => {
     res.json({ rooms, overdueRooms });
 });
 
+// Phòng đang nợ = còn hóa đơn đã phát hành mà chưa thu.
+// Trong đó hóa đơn "quá hạn" là hóa đơn có hạn thanh toán trước hôm nay.
 export const getOverdue = asyncHandler(async (req, res) => {
+    const today = getTodayVnUtc();
+
     const overdue = await Invoice.aggregate([
         { $match: { status: "issued" } },
+        {
+            // Hạn thực tế: dueDate nếu có, không thì ngày phát hành + 7 ngày
+            $addFields: {
+                effectiveDue: {
+                    $ifNull: ["$dueDate", { $add: ["$issuedAt", DEFAULT_DUE_DAYS * DAY_MS] }],
+                },
+            },
+        },
         { $sort: { month: 1 } },
         {
             $group: {
@@ -28,6 +50,13 @@ export const getOverdue = asyncHandler(async (req, res) => {
                 totalDebt: { $sum: "$total" },
                 invoiceCount: { $sum: 1 },
                 months: { $push: "$month" },
+                overdueCount: {
+                    $sum: { $cond: [{ $lt: ["$effectiveDue", today] }, 1, 0] },
+                },
+                overdueAmount: {
+                    $sum: { $cond: [{ $lt: ["$effectiveDue", today] }, "$total", 0] },
+                },
+                earliestDue: { $min: "$effectiveDue" },
             },
         },
         {
@@ -47,9 +76,13 @@ export const getOverdue = asyncHandler(async (req, res) => {
                 totalDebt: 1,
                 invoiceCount: 1,
                 months: 1,
+                overdueCount: 1,
+                overdueAmount: 1,
+                earliestDue: 1,
             },
         },
-        { $sort: { totalDebt: -1 } },
+        // Phòng quá hạn lên trước (nợ quá hạn nhiều nhất trước), sau đó đến tổng nợ
+        { $sort: { overdueAmount: -1, totalDebt: -1 } },
     ]);
 
     res.json({ overdue });
@@ -111,7 +144,7 @@ export const getLatestReadings = asyncHandler(async (req, res) => {
         ]),
         hasMonth
             ? Invoice.find({ month: req.query.month })
-                  .select("roomId status electricNew waterNew total")
+                  .select("roomId status electricOld waterOld electricNew waterNew total")
                   .lean()
             : [],
     ]);
@@ -125,6 +158,8 @@ export const getLatestReadings = asyncHandler(async (req, res) => {
             {
                 _id: inv._id,
                 status: inv.status,
+                electricOld: inv.electricOld,
+                waterOld: inv.waterOld,
                 electricNew: inv.electricNew,
                 waterNew: inv.waterNew,
                 total: inv.total,

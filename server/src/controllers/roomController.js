@@ -295,6 +295,17 @@ export const updateRoom = async (req, res, next) => {
           });
         }
       }
+      if (nextStatus === "maintenance" && room.status !== "maintenance") {
+        // Phòng Trống nhưng đã có hợp đồng sắp bắt đầu thì không cho đặt Đang sửa,
+        // nếu không đến ngày bắt đầu trạng thái phòng sẽ mâu thuẫn với hợp đồng.
+        await expirePastContracts();
+        const hasContract = await Contract.exists({ roomId: room._id, status: "active" });
+        if (hasContract) {
+          return res.status(409).json({
+            message: "Phòng có hợp đồng đang hiệu lực hoặc sắp bắt đầu, hãy kết thúc hợp đồng trước khi chuyển sang đang sửa",
+          });
+        }
+      }
       data.status = nextStatus;
     }
 
