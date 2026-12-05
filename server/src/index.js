@@ -18,13 +18,20 @@ import contactRoutes from "./routes/contactRoutes.js";
 import userRoutes from "./routes/user.routes.js";
 import nonRenewalRoutes from "./routes/nonRenewalRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
-import { expirePastContracts } from "./controllers/contractController.js";
+import { validateNonRenewalConfig } from "./controllers/nonRenewalController.js";
 import {
     runNonRenewalDailyJob,
     startNonRenewalCronJob,
 } from "./jobs/nonRenewalJob.js";
 
 dotenv.config();
+
+try {
+    validateNonRenewalConfig();
+} catch (error) {
+    console.error("[ConfigError]", error.message);
+    process.exit(1);
+}
 
 const app = express();
 
@@ -61,9 +68,8 @@ connectDB().then(async () => {
     await ensureDefaultImages();
     try {
         await runNonRenewalDailyJob();
-        await expirePastContracts();
     } catch (error) {
-        console.error("Không thể cập nhật hợp đồng hết hạn:", error);
+        console.error("Không thể chạy tác vụ hợp đồng không gia hạn:", error);
         process.exit(1);
     }
     startNonRenewalCronJob();
