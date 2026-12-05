@@ -7,84 +7,86 @@ import { formatMoney, formatMonth } from "../../utils/format";
 
 const FILTER_TABS = [
     { key: "all", label: "Tất cả" },
+    { key: "invoice", label: "Thanh toán" },
     { key: "contract", label: "Hợp đồng" },
-    { key: "invoice", label: "Hóa đơn" },
     { key: "repair", label: "Sửa chữa" },
 ];
 
 const TYPE_BADGE = {
+    invoice: { label: "Thanh toán", color: "green" },
     contract: { label: "Hợp đồng", color: "blue" },
-    invoice: { label: "Hóa đơn", color: "green" },
     repair: { label: "Sửa chữa", color: "yellow" },
 };
 
 const ActivityHistory = () => {
     const [filter, setFilter] = useState("all");
+    const { data: paidInvoicesData, loading: invLoading } = useFetch(
+        "/invoices/mine?month=all&status=paid&scope=active&limit=50"
+    );
     const { data: nonRenewalData, loading: nrLoading } = useFetch("/non-renewal-requests/mine");
     const { data: repairsData, loading: repLoading } = useFetch("/repairs/mine");
-    const { data: invoicesData, loading: invLoading } = useFetch("/invoices/mine?month=all&limit=50");
 
+    // Chỉ lưu các hoạt động của chính Người thuê (đã thanh toán, gửi/rút không gia hạn, gửi sửa chữa).
+    // Các sự kiện từ Chủ trọ/Hệ thống (hóa đơn mới, hợp đồng mới, xác nhận...) nằm ở mục Thông báo.
     const activities = useMemo(() => {
         const items = [];
 
+        for (const inv of paidInvoicesData?.invoices ?? []) {
+            if (inv.status !== "paid") continue;
+            items.push({
+                id: `inv-paid-${inv._id}`,
+                type: "invoice",
+                title: `Bạn đã thanh toán hóa đơn ${formatMonth(inv.month)}`,
+                detail: `Số tiền: ${formatMoney(inv.total)}${inv.roomId?.name ? ` · Phòng ${inv.roomId.name}` : ""}`,
+                at: inv.paidAt || inv.updatedAt || inv.createdAt,
+            });
+        }
+
         for (const req of nonRenewalData?.data ?? []) {
             const roomName = req.roomId?.name ? ` (Phòng ${req.roomId.name})` : "";
-            const statusText =
-                req.status === "acknowledged"
-                    ? req.autoAcknowledged
-                        ? "Hệ thống tự động xác nhận yêu cầu không gia hạn"
-                        : "Chủ trọ đã xác nhận yêu cầu không gia hạn"
-                    : req.status === "withdrawn"
-                      ? "Bạn đã rút lại yêu cầu không gia hạn"
-                      : "Bạn đã gửi yêu cầu không gia hạn";
-            items.push({
-                id: `nr-${req._id}`,
-                type: "contract",
-                title: `${statusText}${roomName}`,
-                detail: req.reason ? `Lý do: ${req.reason}` : "",
-                at: req.updatedAt || req.requestedAt || req.createdAt,
-            });
+            const requestedAt = req.requestedAt || req.createdAt;
+            if (requestedAt) {
+                items.push({
+                    id: `nr-create-${req._id}`,
+                    type: "contract",
+                    title: `Bạn đã gửi yêu cầu không gia hạn${roomName}`,
+                    detail: req.reason ? `Lý do: ${req.reason}` : "",
+                    at: requestedAt,
+                });
+            }
+            if (req.withdrawnAt) {
+                items.push({
+                    id: `nr-withdraw-${req._id}`,
+                    type: "contract",
+                    title: `Bạn đã rút lại yêu cầu không gia hạn${roomName}`,
+                    detail: "",
+                    at: req.withdrawnAt,
+                });
+            }
         }
 
         for (const rep of repairsData?.repairs ?? []) {
             const roomName = rep.roomId?.name ? ` · Phòng ${rep.roomId.name}` : "";
-            const stateText =
-                rep.status === "done"
-                    ? "Đã sửa xong"
-                    : rep.status === "in_progress"
-                      ? "Chủ trọ đang sửa"
-                      : "Đã gửi báo hỏng";
             items.push({
                 id: `rep-${rep._id}`,
                 type: "repair",
-                title: `${stateText}: ${rep.title}`,
+                title: `Bạn đã gửi yêu cầu sửa chữa: ${rep.title}`,
                 detail: `${rep.description || ""}${roomName}`.replace(/^ · /, ""),
-                at: rep.updatedAt || rep.createdAt,
-            });
-        }
-
-        for (const inv of invoicesData?.invoices ?? []) {
-            const isPaid = inv.status === "paid";
-            items.push({
-                id: `inv-${inv._id}`,
-                type: "invoice",
-                title: `${isPaid ? "Đã thanh toán hóa đơn" : "Có hóa đơn mới"} ${formatMonth(inv.month)}`,
-                detail: `Tổng tiền: ${formatMoney(inv.total)}${inv.roomId?.name ? ` · Phòng ${inv.roomId.name}` : ""}`,
-                at: inv.updatedAt || inv.createdAt,
+                at: rep.createdAt,
             });
         }
 
         return items
             .filter((item) => item.at)
             .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-    }, [nonRenewalData, repairsData, invoicesData]);
+    }, [paidInvoicesData, nonRenewalData, repairsData]);
 
     const visible = useMemo(
         () => (filter === "all" ? activities : activities.filter((item) => item.type === filter)),
         [activities, filter]
     );
 
-    const loading = nrLoading || repLoading || invLoading;
+    const loading = invLoading || nrLoading || repLoading;
 
     return (
         <div className="space-y-6">
@@ -97,7 +99,7 @@ const ActivityHistory = () => {
                         <div>
                             <h2 className="text-lg font-bold tracking-tight">Lịch sử hoạt động</h2>
                             <p className="text-xs text-ink/60 dark:text-slate-400">
-                                Theo dõi các mốc hợp đồng, hóa đơn và yêu cầu sửa chữa của bạn
+                                Ghi nhận các hoạt động bạn đã thực hiện (thanh toán, không gia hạn, báo hỏng)
                             </p>
                         </div>
                     </div>

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Calendar } from "lucide-react";
 import api from "../../services/api";
 import useFetch from "../../hooks/useFetch";
 import Spinner from "../../components/Spinner";
@@ -57,6 +58,27 @@ const toDateInputValue = (date) => {
     return `${yyyy}-${mm}-${dd}`;
 };
 
+const isoToVnDisplay = (isoStr) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr || "");
+    if (!match) return "";
+    return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const parseVnDateString = (raw) => {
+    const s = (raw || "").trim();
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+    if (!match) return null;
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
+        return null;
+    }
+    return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
+
 const getActiveProgressStep = (contractStatus, reqStatus) => {
     if (contractStatus === "expired") return 3;
     if (reqStatus === "acknowledged") return 2;
@@ -76,23 +98,67 @@ const Overview = () => {
     const {
         data: unpaidData,
         loading: unpaidLoading,
-    } = useFetch("/invoices/mine?month=all&status=issued&limit=50");
+    } = useFetch("/invoices/mine?month=all&status=issued&scope=active&limit=50");
 
     const [nonRenewing, setNonRenewing] = useState(null);
     const [reasonPreset, setReasonPreset] = useState("");
     const [customReason, setCustomReason] = useState("");
     const [expectedMoveOutDate, setExpectedMoveOutDate] = useState("");
+    const [moveOutError, setMoveOutError] = useState("");
+    const [modalError, setModalError] = useState("");
     const [withdrawing, setWithdrawing] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [actionError, setActionError] = useState("");
     const [actionNotice, setActionNotice] = useState("");
+    const [noticeTone, setNoticeTone] = useState("success");
+    const moveOutInputRef = useRef(null);
+
+    const validateMoveOutDate = (rawText, endDate) => {
+        const trimmed = (rawText || "").trim();
+        if (!trimmed) return { error: "", iso: null };
+
+        const iso = parseVnDateString(trimmed);
+        if (!iso) {
+            return {
+                error: "Ngày dự kiến chuyển đi không hợp lệ. Vui lòng nhập đúng định dạng dd/mm/yyyy (ví dụ 25/12/2026).",
+                iso: null,
+            };
+        }
+
+        const todayStr = toDateInputValue(new Date());
+        const maxStr = toDateInputValue(endDate);
+        if (iso < todayStr) {
+            return {
+                error: `Ngày dự kiến chuyển đi không được trước hôm nay (${formatDate(new Date())}).`,
+                iso: null,
+            };
+        }
+        if (maxStr && iso > maxStr) {
+            return {
+                error: `Ngày dự kiến chuyển đi không được sau ngày kết thúc hợp đồng (${formatDate(endDate)}).`,
+                iso: null,
+            };
+        }
+        return { error: "", iso };
+    };
 
     const handleCreateNonRenewal = async () => {
         if (!nonRenewing) return;
+        const { error: dateErr, iso: moveOutIso } = validateMoveOutDate(
+            expectedMoveOutDate,
+            nonRenewing.endDate
+        );
+        if (dateErr) {
+            setMoveOutError(dateErr);
+            setModalError(dateErr);
+            return;
+        }
         const resolvedReason =
             reasonPreset === "Khác" ? customReason.trim() : reasonPreset.trim();
         setSubmitting(true);
         setActionError("");
+        setModalError("");
+        setMoveOutError("");
         setActionNotice("");
         try {
             const res = await api("/non-renewal-requests", {
@@ -100,21 +166,23 @@ const Overview = () => {
                 body: {
                     contractId: nonRenewing._id,
                     reason: resolvedReason,
-                    expectedMoveOutDate: expectedMoveOutDate || null,
+                    expectedMoveOutDate: moveOutIso,
                 },
             });
             setNonRenewing(null);
             setReasonPreset("");
             setCustomReason("");
             setExpectedMoveOutDate("");
+            setNoticeTone(res.warning ? "warning" : "success");
             setActionNotice(
                 res.warning ||
-                    `Đã gửi yêu cầu không gia hạn. Hợp đồng vẫn hiệu lực đến hết ngày ${formatDate(nonRenewing.endDate)}.`
+                    `Đã gửi yêu cầu không gia hạn tới chủ trọ thành công. Hợp đồng vẫn hiệu lực đến hết ngày ${formatDate(nonRenewing.endDate)}.`
             );
             refetch();
             window.dispatchEvent(new Event("tenant-notifications-refresh"));
+            window.scrollTo({ top: 0, behavior: "smooth" });
         } catch (err) {
-            setActionError(err.message);
+            setModalError(err.message || "Không thể gửi yêu cầu. Vui lòng thử lại.");
         } finally {
             setSubmitting(false);
         }
@@ -130,9 +198,11 @@ const Overview = () => {
                 method: "PATCH",
             });
             setWithdrawing(null);
+            setNoticeTone("success");
             setActionNotice("Đã rút lại yêu cầu không gia hạn. Hợp đồng sẽ tự gia hạn khi đến hạn nếu bạn không gửi lại yêu cầu.");
             refetch();
             window.dispatchEvent(new Event("tenant-notifications-refresh"));
+            window.scrollTo({ top: 0, behavior: "smooth" });
         } catch (err) {
             setActionError(err.message);
             setWithdrawing(null);
@@ -190,7 +260,13 @@ const Overview = () => {
                 </p>
             )}
             {actionNotice && (
-                <p className="rounded-2xl bg-amber-100/80 px-4 py-3 text-sm text-amber-950 dark:bg-amber-500/20 dark:text-amber-200">
+                <p
+                    className={`rounded-2xl px-4 py-3 text-sm font-medium ${
+                        noticeTone === "warning"
+                            ? "bg-amber-100/80 text-amber-950 dark:bg-amber-500/20 dark:text-amber-200"
+                            : "bg-emerald-100/85 text-emerald-950 dark:bg-emerald-500/20 dark:text-emerald-200"
+                    }`}
+                >
                     {actionNotice}
                 </p>
             )}
@@ -260,11 +336,8 @@ const Overview = () => {
             <div className="space-y-5">
                 {contracts.map((contract, index) => {
                     const room = contract.roomId;
-                    const roomIdStr = String(room?._id ?? room ?? "");
                     const unpaidListForContract = (unpaidData?.invoices ?? []).filter(
-                        (inv) =>
-                            String(inv.contractId) === String(contract._id) ||
-                            (roomIdStr && String(inv.roomId?._id ?? inv.roomId ?? "") === roomIdStr)
+                        (inv) => String(inv.contractId?._id ?? inv.contractId ?? "") === String(contract._id)
                     );
                     const unpaidCount = Math.max(
                         Number(contract.unpaidInvoicesCount || 0),
@@ -423,7 +496,11 @@ const Overview = () => {
                                                 <Row label="Số lần tự gia hạn">{contract.renewalCount} lần</Row>
                                             )}
                                         </dl>
-                                            <TenantEndContract contract={contract} onDone={refetch} />
+                                            <TenantEndContract
+                                                contract={contract}
+                                                unpaidCount={unpaidCount}
+                                                onDone={refetch}
+                                            />
                                         {unpaidCount > 0 && (
                                             <div className="mt-4 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200">
                                                 <p>
@@ -539,6 +616,8 @@ const Overview = () => {
                                                             }
                                                             onClick={() => {
                                                                 setActionError("");
+                                                                setModalError("");
+                                                                setMoveOutError("");
                                                                 setReasonPreset("");
                                                                 setCustomReason("");
                                                                 setExpectedMoveOutDate("");
@@ -639,17 +718,83 @@ const Overview = () => {
                             htmlFor="expected-move-out-date"
                             className="mb-1.5 block text-xs font-semibold text-ink/80 dark:text-slate-300"
                         >
-                            Ngày dự kiến chuyển đi (tùy chọn)
+                            Ngày dự kiến chuyển đi — dd/mm/yyyy (tùy chọn)
                         </label>
-                        <input
-                            id="expected-move-out-date"
-                            type="date"
-                            max={toDateInputValue(nonRenewing?.endDate)}
-                            value={expectedMoveOutDate}
-                            onChange={(e) => setExpectedMoveOutDate(e.target.value)}
-                            className="min-h-10 w-full rounded-2xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-brand dark:border-white/15 dark:bg-slate-800 dark:text-white"
-                        />
+                        <div className="relative flex items-center">
+                            <input
+                                id="expected-move-out-date"
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="dd/mm/yyyy"
+                                maxLength={10}
+                                value={expectedMoveOutDate}
+                                onChange={(e) => {
+                                    const nextVal = e.target.value;
+                                    setExpectedMoveOutDate(nextVal);
+                                    if (!nextVal.trim()) {
+                                        setMoveOutError("");
+                                        setModalError("");
+                                    } else {
+                                        const { error: err } = validateMoveOutDate(nextVal, nonRenewing?.endDate);
+                                        setMoveOutError(err);
+                                        if (!err) setModalError("");
+                                    }
+                                }}
+                                className={`min-h-10 w-full rounded-2xl border bg-white py-2 pl-3.5 pr-11 text-sm tabular-nums outline-none dark:bg-slate-800 dark:text-white ${
+                                    moveOutError
+                                        ? "border-rose-500 focus:border-rose-600 dark:border-rose-400"
+                                        : "border-black/15 focus:border-brand dark:border-white/15"
+                                }`}
+                            />
+                            <input
+                                ref={moveOutInputRef}
+                                type="date"
+                                tabIndex={-1}
+                                aria-hidden="true"
+                                min={toDateInputValue(new Date())}
+                                max={toDateInputValue(nonRenewing?.endDate)}
+                                value={parseVnDateString(expectedMoveOutDate) || ""}
+                                onChange={(e) => {
+                                    const vnText = isoToVnDisplay(e.target.value);
+                                    setExpectedMoveOutDate(vnText);
+                                    const { error: err } = validateMoveOutDate(vnText, nonRenewing?.endDate);
+                                    setMoveOutError(err);
+                                    if (!err) setModalError("");
+                                }}
+                                className="pointer-events-none absolute right-2 h-0 w-0 opacity-0"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (moveOutInputRef.current?.showPicker) {
+                                        moveOutInputRef.current.showPicker();
+                                    } else {
+                                        moveOutInputRef.current?.focus();
+                                    }
+                                }}
+                                aria-label="Chọn ngày từ lịch"
+                                title="Chọn nhanh từ lịch"
+                                className="absolute right-2 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-ink/60 transition-colors hover:bg-cream-card hover:text-ink dark:text-slate-300 dark:hover:bg-slate-700"
+                            >
+                                <Calendar className="h-4 w-4" />
+                            </button>
+                        </div>
+                        {moveOutError ? (
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                                {moveOutError}
+                            </p>
+                        ) : (
+                            <p className="mt-1 text-[11px] text-ink/55 dark:text-slate-400">
+                                Nhập dd/mm/yyyy hoặc bấm lịch, từ hôm nay đến hết {formatDate(nonRenewing?.endDate)} (có thể bỏ trống).
+                            </p>
+                        )}
                     </div>
+
+                    {modalError && (
+                        <p className="rounded-2xl bg-rose-200/75 px-3.5 py-2.5 text-xs font-medium text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
+                            {modalError}
+                        </p>
+                    )}
 
                     <div className="flex justify-end gap-2">
                         <Button

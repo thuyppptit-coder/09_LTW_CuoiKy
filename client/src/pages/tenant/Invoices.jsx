@@ -21,29 +21,34 @@ const Invoices = () => {
 
     const [monthOverride, setMonthOverride] = useState(() => (hasExplicitStatus ? "all" : null));
     const [statusOverride, setStatusOverride] = useState(() => (hasExplicitStatus ? initialStatusParam : null));
+    const [scope, setScope] = useState("all");
     const [page, setPage] = useState(1);
 
-    // Server tính sẵn số liệu tổng hợp cho 3 thẻ tóm tắt và bộ lọc mặc định
-    const { data: summaryData, loading: summaryLoading } = useFetch("/invoices/mine?month=all&limit=1");
-    const summary = summaryData?.summary ?? { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
+    // Server tính sẵn số liệu tổng hợp ban đầu cho bộ lọc mặc định
+    const { data: initialData, loading: initialLoading } = useFetch("/invoices/mine?month=all&limit=1");
+    const initialUnpaidCount = initialData?.summary?.unpaidCount ?? 0;
 
     // Mặc định: nếu có hóa đơn chưa thanh toán -> hiển thị status=issued; ngược lại -> tất cả hóa đơn mới nhất
     const month = monthOverride ?? "all";
-    const status = statusOverride ?? (!hasExplicitStatus && summary.unpaidCount > 0 ? "issued" : "");
+    const status = statusOverride ?? (!hasExplicitStatus && initialUnpaidCount > 0 ? "issued" : "");
     const isAllMonths = month === "all";
 
     const path = useMemo(() => {
-        const query = new URLSearchParams({ page, limit: 6, month });
+        const query = new URLSearchParams({ page, limit: 6, month, scope });
         if (status) query.set("status", status);
         return `/invoices/mine?${query}`;
-    }, [month, status, page]);
+    }, [month, status, scope, page]);
 
     const { data, loading, error } = useFetch(path);
     const invoices = data?.invoices ?? [];
+    const hasPastInvoices = Boolean(data?.hasPastInvoices || initialData?.hasPastInvoices);
+    const summaryLoading = loading && !data?.summary && initialLoading;
+    const summary = data?.summary ?? { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
 
     const handleShowAll = () => {
         setMonthOverride("all");
         setStatusOverride("");
+        setScope("all");
         setPage(1);
         setSearchParams({}, { replace: true });
     };
@@ -166,11 +171,32 @@ const Invoices = () => {
                         </select>
                     </div>
 
+                    {hasPastInvoices && (
+                        <div className="flex items-center gap-2">
+                            <label htmlFor="invoice-scope" className="text-xs font-semibold opacity-75">
+                                Hợp đồng:
+                            </label>
+                            <select
+                                id="invoice-scope"
+                                value={scope}
+                                onChange={(e) => {
+                                    setScope(e.target.value);
+                                    setPage(1);
+                                }}
+                                className={selectClass}
+                            >
+                                <option value="all">Tất cả</option>
+                                <option value="active">Đang hiệu lực</option>
+                                <option value="past">Hợp đồng cũ</option>
+                            </select>
+                        </div>
+                    )}
+
                     <Button
-                        variant={isAllMonths && !status ? "primary" : "secondary"}
+                        variant={isAllMonths && !status && scope === "all" ? "primary" : "secondary"}
                         onClick={handleShowAll}
                         className={`min-h-9 px-3.5 py-1.5 text-xs ${
-                            isAllMonths && !status
+                            isAllMonths && !status && scope === "all"
                                 ? "bg-brand text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
                                 : ""
                         }`}
@@ -184,6 +210,7 @@ const Invoices = () => {
                     <span className="font-semibold">
                         {isAllMonths ? "Tất cả tháng" : formatMonth(month)}
                         {status ? ` · ${INVOICE_LABELS[status]}` : ""}
+                        {scope === "active" ? " · Hợp đồng đang hiệu lực" : scope === "past" ? " · Hợp đồng cũ" : ""}
                     </span>
                 </p>
             </div>
@@ -199,11 +226,13 @@ const Invoices = () => {
             ) : invoices.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/10 bg-white px-5 py-4 shadow-xs dark:border-white/10 dark:bg-slate-900">
                     <p className="text-sm text-ink/75 dark:text-slate-300">
-                        {status || !isAllMonths
-                            ? "Không có hóa đơn phù hợp với bộ lọc hiện tại."
-                            : "Bạn chưa có hóa đơn nào."}
+                        {scope === "active"
+                            ? "Không có hóa đơn thuộc hợp đồng đang hiệu lực."
+                            : status || !isAllMonths || scope !== "all"
+                              ? "Không có hóa đơn phù hợp với bộ lọc hiện tại."
+                              : "Bạn chưa có hóa đơn nào."}
                     </p>
-                    {(status || !isAllMonths) && (
+                    {(status || !isAllMonths || scope !== "all") && (
                         <Button
                             onClick={handleShowAll}
                             className="min-h-9 bg-brand px-4 py-1.5 text-xs text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
@@ -225,7 +254,12 @@ const Invoices = () => {
                                         <InvoiceIcon className="h-5 w-5" />
                                     </span>
                                     <div>
-                                        <p className="text-base font-bold tracking-tight">{formatMonth(inv.month)}</p>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="text-base font-bold tracking-tight">{formatMonth(inv.month)}</p>
+                                            {inv.contractId?.status && inv.contractId.status !== "active" && (
+                                                <Badge color="gray">Hợp đồng cũ</Badge>
+                                            )}
+                                        </div>
                                         <p className="text-sm text-ink/65 dark:text-slate-400">
                                             Phòng {inv.roomId?.name || "—"}
                                             {inv.dueDate ? ` · Hạn trả: ${formatDate(inv.dueDate)}` : ""}
