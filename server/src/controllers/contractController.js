@@ -5,6 +5,7 @@ import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 import { notify } from "../services/notificationService.js";
+import { getMonthRange } from "../utils/billing.js";
 import { processPastEndDateContracts, syncHeldRooms } from "../jobs/nonRenewalJob.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -164,12 +165,19 @@ export const getContractSettlement = async (req, res, next) => {
     })
       .select("month status total")
       .sort({ month: 1 });
+    // Tháng chốt điện nước = tháng hiện tại (giờ Việt Nam); chỉ dùng để cảnh báo, không chặn kết thúc
+    const finalMonth = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 7);
+    const finalMonthBilled = Boolean(
+      await Invoice.exists({ roomId: contract.roomId._id, month: finalMonth })
+    );
     res.json({
       data: {
         contract,
         invoices,
         deposit: contract.deposit ?? 0,
         depositRefund: (contract.deposit ?? 0) - (contract.depositDeduction || 0),
+        finalMonth,
+        finalMonthBilled,
       },
     });
   } catch (err) {
@@ -248,6 +256,21 @@ export const createContract = async (req, res, next) => {
     if (overlappingContract) {
       return res.status(409).json({
         message: "Thời gian hợp đồng bị chồng với hợp đồng khác của phòng này",
+      });
+    }
+
+    // Hợp đồng cũ kết thúc/hết hạn trong cùng tháng bắt đầu mới: mỗi phòng chỉ có 1 hóa đơn/tháng,
+    // nên phải chốt điện nước cho người cũ trước, nếu không hóa đơn sẽ bị gán cho người mới.
+    const startMonth = startDate.toISOString().slice(0, 7);
+    const { start: monthStart } = getMonthRange(startMonth);
+    const closingContract = await Contract.exists({
+      roomId,
+      status: { $in: ["ended", "expired"] },
+      $or: [{ endedAt: { $gte: monthStart } }, { endedAt: null, endDate: { $gte: monthStart } }],
+    });
+    if (closingContract && !(await Invoice.exists({ roomId, month: startMonth }))) {
+      return res.status(409).json({
+        message: `Hợp đồng cũ của phòng kết thúc trong tháng ${startMonth}. Hãy lập hóa đơn chốt điện nước tháng ${startMonth} trước khi tạo hợp đồng mới`,
       });
     }
 
