@@ -300,7 +300,7 @@ const Overview = () => {
                     const activeStep = getActiveProgressStep(contract.status, reqStatus);
 
                     return (
-                        <div key={contract._id} className="space-y-3">
+                        <div key={contract._id} className="space-y-4">
                             {contracts.length > 1 && (
                                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                                     <h2 className="text-base font-bold tracking-tight">
@@ -310,7 +310,7 @@ const Overview = () => {
                                 </div>
                             )}
 
-                            <div className="grid gap-6 md:grid-cols-2">
+                            <div className="grid gap-6 md:grid-cols-2 md:items-start">
                                 <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
                                     <div className="mb-4 flex items-center gap-3">
                                         <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -390,9 +390,10 @@ const Overview = () => {
 
                                         <dl>
                                             <Row label="Ngày bắt đầu">{formatDate(contract.startDate)}</Row>
-                                            <Row label="Ngày kết thúc">
-                                                <div className="flex flex-col items-end gap-0.5">
-                                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                            <div className="border-b border-black/10 py-3 dark:border-white/10">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <dt className="text-sm opacity-70">Ngày kết thúc</dt>
+                                                    <dd className="flex flex-wrap items-center justify-end gap-2 text-right text-sm font-semibold tabular-nums">
                                                         <span>
                                                             {contract.endDate ? formatDate(contract.endDate) : "Không thời hạn"}
                                                         </span>
@@ -401,14 +402,14 @@ const Overview = () => {
                                                                 {remainingDays >= 0 ? `Còn ${remainingDays} ngày` : "Đã quá hạn"}
                                                             </Badge>
                                                         )}
-                                                    </div>
-                                                    {!hasActiveRequest && contract.endDate && (
-                                                        <span className="text-[11px] font-normal text-ink/60 dark:text-slate-400">
-                                                            Hợp đồng sẽ tự gia hạn thêm {policy.renewalPeriodMonths} tháng nếu bạn không gửi yêu cầu
-                                                        </span>
-                                                    )}
+                                                    </dd>
                                                 </div>
-                                            </Row>
+                                                {!hasActiveRequest && contract.endDate && (
+                                                    <p className="mt-1 text-right text-[11px] text-ink/60 dark:text-slate-400">
+                                                        Hợp đồng sẽ tự gia hạn thêm {policy.renewalPeriodMonths} tháng nếu bạn không gửi yêu cầu
+                                                    </p>
+                                                )}
+                                            </div>
                                             <Row label="Tiền thuê">{formatMoney(contract.rent)} / tháng</Row>
                                             <Row label="Tiền cọc">{formatMoney(depositAmount)}</Row>
                                             {Number(contract.renewalCount || 0) > 0 && (

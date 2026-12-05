@@ -1,25 +1,18 @@
 import { useState, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CheckCircle2, Clock3, ReceiptText } from "lucide-react";
 import useFetch from "../../hooks/useFetch";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Pagination from "../../components/Pagination";
 import Spinner from "../../components/Spinner";
-import EmptyState from "../../components/EmptyState";
 import MonthPicker from "../../components/MonthPicker";
 import { InvoiceIcon, ChevronRightIcon } from "../../components/Icons";
 import { formatMoney, formatMonth, formatDate } from "../../utils/format";
 import { INVOICE_LABELS, INVOICE_COLORS } from "../../utils/tenantInvoiceStatus";
 
-const getCurrentMonth = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    return `${year}-${month}`;
-};
-
 const selectClass =
-    "min-h-10 rounded-xl border border-black/10 bg-cream/60 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-emerald-400/25";
+    "min-h-9 rounded-xl border border-black/10 bg-cream/60 px-3 py-1.5 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-emerald-400/25";
 
 const Invoices = () => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -30,15 +23,24 @@ const Invoices = () => {
     const [statusOverride, setStatusOverride] = useState(() => (hasExplicitStatus ? initialStatusParam : null));
     const [page, setPage] = useState(1);
 
-    // Nếu vào trang không có query filter và đang có hóa đơn chưa thanh toán → mặc định lọc "Chưa thanh toán"
-    const { data: unpaidCheck } = useFetch(
-        hasExplicitStatus ? null : "/invoices/mine?month=all&status=issued&limit=1"
-    );
+    // Lấy toàn bộ hóa đơn để tính 3 thẻ tóm tắt và quyết định bộ lọc mặc định
+    const { data: summaryData, loading: summaryLoading } = useFetch("/invoices/mine?month=all&limit=200");
 
-    const hasUnpaidDefault = !hasExplicitStatus && (unpaidCheck?.invoices ?? []).length > 0;
-    const month = monthOverride ?? (hasUnpaidDefault ? "all" : getCurrentMonth());
-    const status = statusOverride ?? (hasUnpaidDefault ? "issued" : "");
+    const summary = useMemo(() => {
+        const list = summaryData?.invoices ?? [];
+        const unpaid = list.filter((inv) => inv.status === "issued");
+        const paid = list.filter((inv) => inv.status === "paid");
+        return {
+            unpaidCount: unpaid.length,
+            unpaidTotal: unpaid.reduce((sum, inv) => sum + Number(inv.total || 0), 0),
+            paidCount: paid.length,
+            totalCount: summaryData?.total ?? list.length,
+        };
+    }, [summaryData]);
 
+    // Mặc định: nếu có hóa đơn chưa thanh toán -> hiển thị status=issued; ngược lại -> tất cả hóa đơn mới nhất
+    const month = monthOverride ?? "all";
+    const status = statusOverride ?? (!hasExplicitStatus && summary.unpaidCount > 0 ? "issued" : "");
     const isAllMonths = month === "all";
 
     const path = useMemo(() => {
@@ -49,19 +51,94 @@ const Invoices = () => {
 
     const { data, loading, error } = useFetch(path);
     const invoices = data?.invoices ?? [];
-    const availableMonths = data?.months ?? [];
 
     const handleShowAll = () => {
         setMonthOverride("all");
+        setStatusOverride("");
         setPage(1);
+        setSearchParams({}, { replace: true });
+    };
+
+    const handleFilterStatus = (nextStatus) => {
+        setStatusOverride(nextStatus);
+        setMonthOverride("all");
+        setPage(1);
+        if (nextStatus) {
+            setSearchParams({ status: nextStatus }, { replace: true });
+        } else {
+            setSearchParams({}, { replace: true });
+        }
     };
 
     return (
-        <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-white px-5 py-4 shadow-xs dark:border-white/10 dark:bg-slate-900">
+        <div className="space-y-6">
+            {/* Hàng 3 thẻ tóm tắt */}
+            <div className="grid gap-4 sm:grid-cols-3">
+                <button
+                    type="button"
+                    onClick={() => handleFilterStatus("issued")}
+                    className="cursor-pointer rounded-3xl border border-black/10 bg-white p-5 text-left shadow-xs transition-all hover:border-amber-400/60 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
+                            Cần thanh toán
+                        </p>
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                            <Clock3 className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-amber-700 tabular-nums dark:text-amber-300">
+                        {summaryLoading ? "—" : `${summary.unpaidCount} hóa đơn`}
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-ink/70 tabular-nums dark:text-slate-400">
+                        {summaryLoading ? "Đang tính..." : `Tổng ${formatMoney(summary.unpaidTotal)}`}
+                    </p>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => handleFilterStatus("paid")}
+                    className="cursor-pointer rounded-3xl border border-black/10 bg-white p-5 text-left shadow-xs transition-all hover:border-brand/40 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
+                            Đã thanh toán
+                        </p>
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
+                            <CheckCircle2 className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-brand tabular-nums dark:text-emerald-400">
+                        {summaryLoading ? "—" : `${summary.paidCount} hóa đơn`}
+                    </p>
+                    <p className="mt-1 text-xs text-ink/65 dark:text-slate-400">Hoàn tất thanh toán</p>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={handleShowAll}
+                    className="cursor-pointer rounded-3xl border border-black/10 bg-white p-5 text-left shadow-xs transition-all hover:border-brand/40 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-slate-400">
+                            Tổng hóa đơn
+                        </p>
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-cream-card text-ink dark:bg-slate-800 dark:text-slate-200">
+                            <ReceiptText className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums dark:text-white">
+                        {summaryLoading ? "—" : `${summary.totalCount} hóa đơn`}
+                    </p>
+                    <p className="mt-1 text-xs text-ink/65 dark:text-slate-400">Tất cả các kỳ thuê</p>
+                </button>
+            </div>
+
+            {/* Bộ lọc 1 hàng gọn */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-4 py-3 shadow-xs dark:border-white/10 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
-                        <label htmlFor="invoice-month" className="text-sm font-medium opacity-75">
+                        <label htmlFor="invoice-month" className="text-xs font-semibold opacity-75">
                             Tháng:
                         </label>
                         <MonthPicker
@@ -74,16 +151,8 @@ const Invoices = () => {
                         />
                     </div>
 
-                    <Button
-                        variant={isAllMonths ? "primary" : "secondary"}
-                        onClick={handleShowAll}
-                        className={isAllMonths ? "bg-brand px-4 text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink" : "px-4"}
-                    >
-                        Tất cả hóa đơn
-                    </Button>
-
                     <div className="flex items-center gap-2">
-                        <label htmlFor="status" className="text-sm font-medium opacity-75">
+                        <label htmlFor="status" className="text-xs font-semibold opacity-75">
                             Trạng thái:
                         </label>
                         <select
@@ -107,12 +176,25 @@ const Invoices = () => {
                             ))}
                         </select>
                     </div>
+
+                    <Button
+                        variant={isAllMonths && !status ? "primary" : "secondary"}
+                        onClick={handleShowAll}
+                        className={`min-h-9 px-3.5 py-1.5 text-xs ${
+                            isAllMonths && !status
+                                ? "bg-brand text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
+                                : ""
+                        }`}
+                    >
+                        Tất cả hóa đơn
+                    </Button>
                 </div>
 
                 <p className="text-xs font-medium opacity-70">
                     Đang xem:{" "}
                     <span className="font-semibold">
-                        {isAllMonths ? "Tất cả hóa đơn" : formatMonth(month)}
+                        {isAllMonths ? "Tất cả tháng" : formatMonth(month)}
+                        {status ? ` · ${INVOICE_LABELS[status]}` : ""}
                     </span>
                 </p>
             </div>
@@ -126,26 +208,23 @@ const Invoices = () => {
             {loading ? (
                 <Spinner />
             ) : invoices.length === 0 ? (
-                <EmptyState
-                    icon={<InvoiceIcon className="h-6 w-6" />}
-                    title={
-                        isAllMonths
-                            ? "Chưa có hóa đơn nào."
-                            : `Không có hóa đơn cho ${formatMonth(month)}.`
-                    }
-                    description={
-                        !isAllMonths && availableMonths.length > 0
-                            ? `Bấm biểu tượng lịch để chọn tháng khác (gần nhất có hóa đơn: ${formatMonth(availableMonths[0])}) hoặc xem toàn bộ hóa đơn hiện có.`
-                            : undefined
-                    }
-                    action={
-                        !isAllMonths && availableMonths.length > 0 ? (
-                            <Button onClick={handleShowAll}>Xem tất cả hóa đơn</Button>
-                        ) : null
-                    }
-                />
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/10 bg-white px-5 py-4 shadow-xs dark:border-white/10 dark:bg-slate-900">
+                    <p className="text-sm text-ink/75 dark:text-slate-300">
+                        {status || !isAllMonths
+                            ? "Không có hóa đơn phù hợp với bộ lọc hiện tại."
+                            : "Bạn chưa có hóa đơn nào."}
+                    </p>
+                    {(status || !isAllMonths) && (
+                        <Button
+                            onClick={handleShowAll}
+                            className="min-h-9 bg-brand px-4 py-1.5 text-xs text-white hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
+                        >
+                            Xem tất cả hóa đơn
+                        </Button>
+                    )}
+                </div>
             ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-4">
                     {invoices.map((inv) => (
                         <li key={inv._id}>
                             <Link

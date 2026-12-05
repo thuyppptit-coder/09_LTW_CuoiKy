@@ -13,6 +13,24 @@ import { STATUS_LABELS } from "../../utils/repairStatus";
 import { imageUrl } from "../../utils/imageUrl";
 
 const STATUS_COLORS = { new: "blue", in_progress: "yellow", done: "green" };
+const COMMON_ISSUES = ["Hỏng đèn", "Rò nước", "Điều hòa", "Wifi"];
+const REPAIR_TIMELINE_STEPS = ["Đã gửi", "Chủ trọ nhận", "Đang sửa", "Xong"];
+
+const getRepairStepIndex = (status) => {
+    if (status === "done") return 3;
+    if (status === "in_progress") return 2;
+    return 0;
+};
+
+const formatDateTime = (value) => {
+    if (!value) return "";
+    return new Date(value).toLocaleString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 2 * 1024 * 1024;
 const MAX_FILES = 3;
@@ -27,7 +45,7 @@ const validate = ({ title, roomId }, files, requireRoomSelect) => {
     return errors;
 };
 
-const RepairThumbnail = ({ src }) => {
+const RepairThumbnail = ({ src, onZoom }) => {
     const [failed, setFailed] = useState(false);
     const resolvedSrc = imageUrl(src);
 
@@ -40,11 +58,11 @@ const RepairThumbnail = ({ src }) => {
     }
 
     return (
-        <a
-            href={resolvedSrc}
-            target="_blank"
-            rel="noreferrer"
-            className="overflow-hidden rounded-xl border border-black/10 transition-opacity hover:opacity-85 dark:border-white/10"
+        <button
+            type="button"
+            onClick={() => onZoom(resolvedSrc)}
+            title="Bấm để phóng to ảnh"
+            className="cursor-zoom-in overflow-hidden rounded-xl border border-black/10 transition-transform hover:scale-[1.03] hover:opacity-90 dark:border-white/10"
         >
             <img
                 src={resolvedSrc}
@@ -53,7 +71,7 @@ const RepairThumbnail = ({ src }) => {
                 onError={() => setFailed(true)}
                 className="h-20 w-20 object-cover"
             />
-        </a>
+        </button>
     );
 };
 
@@ -73,7 +91,21 @@ const Repairs = () => {
     const hasActiveContract = activeContracts.length > 0;
     const hasMultipleRooms = activeRooms.length > 1;
 
-    const repairs = data?.repairs ?? [];
+    const repairs = useMemo(() => data?.repairs ?? [], [data]);
+    const repairCounts = useMemo(
+        () => ({
+            new: repairs.filter((r) => r.status === "new").length,
+            in_progress: repairs.filter((r) => r.status === "in_progress").length,
+            done: repairs.filter((r) => r.status === "done").length,
+        }),
+        [repairs]
+    );
+    const [statusFilter, setStatusFilter] = useState("");
+    const [zoomImage, setZoomImage] = useState(null);
+    const visibleRepairs = useMemo(
+        () => (statusFilter ? repairs.filter((r) => r.status === statusFilter) : repairs),
+        [repairs, statusFilter]
+    );
     const [form, setForm] = useState({ roomId: "", title: "", description: "" });
     const [files, setFiles] = useState([]);
     const [errors, setErrors] = useState({});
@@ -246,6 +278,31 @@ const Repairs = () => {
                             </div>
                         )}
 
+                        <div className="mb-3">
+                            <span className="mb-1.5 block text-xs font-semibold text-ink/70 dark:text-slate-300">
+                                Sự cố thường gặp
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                                {COMMON_ISSUES.map((issue) => (
+                                    <button
+                                        key={issue}
+                                        type="button"
+                                        onClick={() => {
+                                            setForm((prev) => ({ ...prev, title: issue }));
+                                            setErrors((prev) => ({ ...prev, title: undefined }));
+                                        }}
+                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                            form.title === issue
+                                                ? "border-brand bg-brand text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-ink"
+                                                : "border-black/10 bg-cream/70 text-ink/80 hover:border-brand/40 hover:bg-brand-soft/60 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-400/40"
+                                        }`}
+                                    >
+                                        {issue}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
                         <InputField
                             label="Tiêu đề"
                             name="title"
@@ -344,7 +401,35 @@ const Repairs = () => {
             </section>
 
             <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs lg:col-span-3 dark:border-white/10 dark:bg-slate-900">
-                <h2 className="mb-4 text-xl font-bold tracking-tight">Yêu cầu của tôi</h2>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-bold tracking-tight">Yêu cầu của tôi</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {[
+                            { key: "new", label: "Chờ xử lý", count: repairCounts.new, activeCls: "bg-sky-600 text-white border-sky-600" },
+                            { key: "in_progress", label: "Đang sửa", count: repairCounts.in_progress, activeCls: "bg-amber-500 text-ink border-amber-500" },
+                            { key: "done", label: "Xong", count: repairCounts.done, activeCls: "bg-brand text-white border-brand dark:bg-emerald-500 dark:text-ink dark:border-emerald-500" },
+                        ].map((chip) => {
+                            const active = statusFilter === chip.key;
+                            return (
+                                <button
+                                    key={chip.key}
+                                    type="button"
+                                    onClick={() => setStatusFilter((prev) => (prev === chip.key ? "" : chip.key))}
+                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                                        active
+                                            ? chip.activeCls
+                                            : "border-black/10 bg-cream/70 text-ink/80 hover:border-black/25 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                                    }`}
+                                >
+                                    <span>{chip.label}</span>
+                                    <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[11px] leading-none tabular-nums dark:bg-white/15">
+                                        {chip.count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
                 {deleteError && (
                     <p className="mb-4 rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
                         {deleteError}
@@ -355,51 +440,125 @@ const Repairs = () => {
                 ) : repairs.length === 0 ? (
                     <EmptyState
                         icon={<RepairIcon className="h-6 w-6" />}
-                        title="Bạn chưa gửi yêu cầu nào."
+                        title="Bạn chưa gửi yêu cầu sửa chữa nào."
+                        description="Nếu phòng gặp sự cố điện, nước, điều hòa hay wifi, hãy chọn nhanh sự cố thường gặp hoặc điền biểu mẫu bên cạnh để báo chủ trọ xử lý."
                     />
+                ) : visibleRepairs.length === 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-cream/60 px-4 py-3 text-sm dark:border-white/10 dark:bg-slate-800/60">
+                        <span className="text-ink/75 dark:text-slate-300">Không có yêu cầu nào ở trạng thái này.</span>
+                        <Button variant="secondary" onClick={() => setStatusFilter("")} className="min-h-8 px-3 py-1 text-xs">
+                            Xem tất cả
+                        </Button>
+                    </div>
                 ) : (
-                    <ul className="space-y-3">
-                        {repairs.map((r) => (
-                            <li key={r._id} className="rounded-2xl border border-black/5 bg-cream/70 p-4 dark:border-white/10 dark:bg-slate-950/60">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <div>
-                                        <h3 className="font-semibold">{r.title}</h3>
-                                        {r.roomId?.name && (
-                                            <p className="mt-0.5 text-xs opacity-65">Phòng {r.roomId.name}</p>
+                    <ul className="space-y-4">
+                        {visibleRepairs.map((r) => {
+                            const activeStep = getRepairStepIndex(r.status);
+                            return (
+                                <li key={r._id} className="rounded-2xl border border-black/5 bg-cream/70 p-4 dark:border-white/10 dark:bg-slate-950/60">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div>
+                                            <h3 className="font-semibold">{r.title}</h3>
+                                            {r.roomId?.name && (
+                                                <p className="mt-0.5 text-xs opacity-65">Phòng {r.roomId.name}</p>
+                                            )}
+                                        </div>
+                                        <Badge color={STATUS_COLORS[r.status]}>{STATUS_LABELS[r.status]}</Badge>
+                                    </div>
+                                    {r.description && <p className="mt-2 text-sm opacity-80">{r.description}</p>}
+
+                                    {/* Timeline ngang 4 bước */}
+                                    <ol className="mt-3 grid grid-cols-4 gap-1.5">
+                                        {REPAIR_TIMELINE_STEPS.map((label, idx) => {
+                                            const isCurrent = idx === activeStep;
+                                            const isDone = idx < activeStep;
+                                            const stepTime =
+                                                idx === 0
+                                                    ? formatDateTime(r.createdAt)
+                                                    : isCurrent && r.updatedAt
+                                                      ? formatDateTime(r.updatedAt)
+                                                      : "";
+                                            return (
+                                                <li
+                                                    key={label}
+                                                    className={`rounded-xl border px-2 py-1.5 text-center text-[11px] leading-tight ${
+                                                        isCurrent
+                                                            ? "border-brand bg-brand font-semibold text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-ink"
+                                                            : isDone
+                                                              ? "border-brand/25 bg-brand-soft font-medium text-brand dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                                              : "border-black/10 bg-white/70 text-ink/50 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-400"
+                                                    }`}
+                                                >
+                                                    <span className="block truncate">{label}</span>
+                                                    {stepTime && (
+                                                        <span className="mt-0.5 block text-[10px] opacity-80 tabular-nums">
+                                                            {stepTime}
+                                                        </span>
+                                                    )}
+                                                </li>
+                                            );
+                                        })}
+                                    </ol>
+
+                                    {r.images.length > 0 && (
+                                        <div className="mt-3 flex flex-wrap gap-2">
+                                            {r.images.map((src) => (
+                                                <RepairThumbnail key={src} src={src} onZoom={setZoomImage} />
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-xs opacity-60 tabular-nums">
+                                            {new Date(r.createdAt).toLocaleString("vi-VN")}
+                                        </p>
+                                        {r.status === "new" && (
+                                            <Button
+                                                variant="danger"
+                                                onClick={() => {
+                                                    setDeleteError("");
+                                                    setCancelling(r);
+                                                }}
+                                                className="min-h-8 px-3.5 py-1.5 text-xs"
+                                            >
+                                                Hủy yêu cầu
+                                            </Button>
                                         )}
                                     </div>
-                                    <Badge color={STATUS_COLORS[r.status]}>{STATUS_LABELS[r.status]}</Badge>
-                                </div>
-                                {r.description && <p className="mt-2 text-sm opacity-80">{r.description}</p>}
-                                {r.images.length > 0 && (
-                                    <div className="mt-3 flex flex-wrap gap-2">
-                                        {r.images.map((src) => (
-                                            <RepairThumbnail key={src} src={src} />
-                                        ))}
-                                    </div>
-                                )}
-                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-xs opacity-60 tabular-nums">
-                                        {new Date(r.createdAt).toLocaleString("vi-VN")}
-                                    </p>
-                                    {r.status === "new" && (
-                                        <Button
-                                            variant="danger"
-                                            onClick={() => {
-                                                setDeleteError("");
-                                                setCancelling(r);
-                                            }}
-                                            className="min-h-8 px-3.5 py-1.5 text-xs"
-                                        >
-                                            Hủy yêu cầu
-                                        </Button>
-                                    )}
-                                </div>
-                            </li>
-                        ))}
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
             </section>
+
+            {zoomImage && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Xem phóng to ảnh sự cố"
+                    onClick={() => setZoomImage(null)}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+                >
+                    <div
+                        className="relative max-h-[90vh] max-w-4xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setZoomImage(null)}
+                            aria-label="Đóng ảnh phóng to"
+                            className="absolute -top-3 -right-3 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white text-ink shadow-md transition-colors hover:bg-cream"
+                        >
+                            <CloseIcon className="h-4 w-4" />
+                        </button>
+                        <img
+                            src={zoomImage}
+                            alt="Ảnh sự cố phóng to"
+                            className="max-h-[85vh] max-w-full rounded-2xl object-contain shadow-2xl"
+                        />
+                    </div>
+                </div>
+            )}
 
             <Modal
                 open={!!cancelling}
