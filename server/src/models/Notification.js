@@ -6,25 +6,42 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     type: {
       type: String,
-      enum: [
-        "non_renewal_requested",
-        "non_renewal_withdrawn",
-        "non_renewal_acknowledged",
-        "non_renewal_auto_acknowledged",
-        "contract_auto_renewed",
-        "contract_expired",
-        "contract_expired_with_debt",
-      ],
       required: true,
+      trim: true,
     },
+    category: {
+      type: String,
+      enum: ["invoice", "repair", "contract", "system"],
+      required: true,
+      default: "system",
+    },
+    severity: {
+      type: String,
+      enum: ["normal", "important", "urgent"],
+      required: true,
+      default: "normal",
+    },
+    data: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    link: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    dedupeKey: {
+      type: String,
+      trim: true,
+    },
+    // Giữ tương thích ngược cho dữ liệu cũ từ tính năng không gia hạn
     contractId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Contract",
-      required: true,
+      default: null,
     },
     requestId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -33,24 +50,29 @@ const notificationSchema = new mongoose.Schema(
     },
     message: {
       type: String,
-      required: true,
       trim: true,
-    },
-    metadata: {
-      unpaidInvoicesCount: { type: Number, min: 0, default: 0 },
-      unpaidInvoicesTotal: { type: Number, min: 0, default: 0 },
-      roomName: { type: String, default: "" },
-      tenantName: { type: String, default: "" },
+      default: "",
     },
     isRead: {
       type: Boolean,
       default: false,
-      index: true,
+    },
+    readAt: {
+      type: Date,
+      default: null,
+    },
+    // Chỉ đặt expiresAt (+90 ngày) khi đã đọc; thông báo urgent chưa đọc KHÔNG bao giờ bị TTL xóa
+    expiresAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true }
 );
 
 notificationSchema.index({ recipientId: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index({ recipientId: 1, category: 1, createdAt: -1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
+notificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.model("Notification", notificationSchema);
