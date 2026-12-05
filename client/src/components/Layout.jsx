@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Bell, ExternalLink } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import useOwnerNotifications from "../hooks/useOwnerNotifications";
+import useTenantNotifications from "../hooks/useTenantNotifications";
+import { formatDate } from "../utils/format";
 import DeleteAccountModal from "./DeleteAccountModal";
 import GuestHeader from "./GuestHeader";
 import GuestFooter from "./GuestFooter";
@@ -37,7 +40,6 @@ const OWNER_MENU = [
 ];
 
 const TENANT_MENU = [
-    { to: "/", label: "Trang chủ", icon: HomeIcon, end: true },
     { to: "/tenant", label: "Phòng và hợp đồng", icon: RoomIcon, end: true },
     { to: "/tenant/invoices", label: "Hóa đơn", icon: InvoiceIcon },
     { to: "/tenant/repairs", label: "Sửa chữa", icon: RepairIcon },
@@ -85,20 +87,26 @@ const Layout = () => {
     const { pathname } = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
     const [accountOpen, setAccountOpen] = useState(false);
+    const [notifOpen, setNotifOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const accountMenuRef = useRef(null);
     const ownerCounts = useOwnerNotifications(user?.role === "owner", pathname);
+    const tenantNotifs = useTenantNotifications(user?.role === "tenant", pathname);
     const totalOwnerAlerts = ownerCounts.repairs + ownerCounts.contacts;
 
     useEffect(() => {
-        if (!accountOpen) return undefined;
+        if (!accountOpen && !notifOpen) return undefined;
         const handleClickOutside = (e) => {
             if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
                 setAccountOpen(false);
+                setNotifOpen(false);
             }
         };
         const handleEscape = (e) => {
-            if (e.key === "Escape") setAccountOpen(false);
+            if (e.key === "Escape") {
+                setAccountOpen(false);
+                setNotifOpen(false);
+            }
         };
         document.addEventListener("mousedown", handleClickOutside);
         document.addEventListener("keydown", handleEscape);
@@ -106,7 +114,7 @@ const Layout = () => {
             document.removeEventListener("mousedown", handleClickOutside);
             document.removeEventListener("keydown", handleEscape);
         };
-    }, [accountOpen]);
+    }, [accountOpen, notifOpen]);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -212,6 +220,21 @@ const Layout = () => {
                     );
                 })}
             </nav>
+
+            {isTenant && (
+                <div className="mt-auto border-t border-black/10 pt-3 dark:border-white/10">
+                    <Link
+                        to="/"
+                        onClick={onNavigate}
+                        title="Về trang chủ website"
+                        className="flex min-h-10 items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm text-ink/75 transition-colors hover:bg-cream-card hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                    >
+                        <HomeIcon className="h-4.5 w-4.5 shrink-0" />
+                        <span className="flex-1 whitespace-nowrap">Về trang chủ</span>
+                        <ExternalLink className="h-4 w-4 shrink-0 opacity-60" />
+                    </Link>
+                </div>
+            )}
         </div>
     );
 
@@ -284,6 +307,86 @@ const Layout = () => {
                         </div>
 
                         <div ref={accountMenuRef} className="relative flex shrink-0 items-center gap-2 sm:gap-3">
+                            {isTenant && (
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setAccountOpen(false);
+                                            setNotifOpen((prev) => !prev);
+                                            tenantNotifs.refetch();
+                                        }}
+                                        aria-label="Thông báo"
+                                        aria-expanded={notifOpen}
+                                        className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-cream-card text-ink transition-colors hover:border-black/20 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-white/20"
+                                    >
+                                        <Bell className="h-4 w-4" />
+                                        {tenantNotifs.unreadCount > 0 && (
+                                            <span
+                                                aria-label={`${tenantNotifs.unreadCount} thông báo chưa đọc`}
+                                                className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white tabular-nums ring-2 ring-cream dark:ring-slate-950"
+                                            >
+                                                {tenantNotifs.unreadCount > 99 ? "99+" : tenantNotifs.unreadCount}
+                                            </span>
+                                        )}
+                                    </button>
+
+                                    {notifOpen && (
+                                        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
+                                            <div className="flex items-center justify-between gap-2 border-b border-black/5 px-4 py-3 dark:border-white/10">
+                                                <p className="text-sm font-bold">
+                                                    Thông báo {tenantNotifs.unreadCount > 0 ? `(${tenantNotifs.unreadCount})` : ""}
+                                                </p>
+                                                {tenantNotifs.unreadCount > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={tenantNotifs.markAllRead}
+                                                        className="cursor-pointer text-xs font-semibold text-brand hover:underline dark:text-emerald-300"
+                                                    >
+                                                        Đọc tất cả
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <div className="max-h-80 overflow-y-auto divide-y divide-black/5 dark:divide-white/10">
+                                                {tenantNotifs.notifications.length === 0 ? (
+                                                    <p className="px-4 py-6 text-center text-xs text-ink/60 dark:text-slate-400">
+                                                        Chưa có thông báo nào.
+                                                    </p>
+                                                ) : (
+                                                    tenantNotifs.notifications.map((item) => (
+                                                        <button
+                                                            key={item._id}
+                                                            type="button"
+                                                            onClick={() => !item.isRead && tenantNotifs.markRead(item._id)}
+                                                            className={`w-full cursor-pointer px-4 py-3 text-left transition-colors hover:bg-cream/70 dark:hover:bg-slate-800/70 ${
+                                                                item.isRead
+                                                                    ? "opacity-75"
+                                                                    : "bg-brand-soft/45 dark:bg-emerald-500/10"
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-start gap-2">
+                                                                {!item.isRead && (
+                                                                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand dark:bg-emerald-400" />
+                                                                )}
+                                                                <div className="min-w-0 flex-1">
+                                                                    <p className="text-xs leading-relaxed text-ink dark:text-slate-100">
+                                                                        {item.message}
+                                                                    </p>
+                                                                    <p className="mt-1 text-[11px] text-ink/55 dark:text-slate-400">
+                                                                        {formatDate(item.createdAt)}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </button>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <button
                                 type="button"
                                 onClick={toggleTheme}
@@ -314,7 +417,10 @@ const Layout = () => {
                             <div className="relative">
                                 <button
                                     type="button"
-                                    onClick={() => setAccountOpen((prev) => !prev)}
+                                    onClick={() => {
+                                        setNotifOpen(false);
+                                        setAccountOpen((prev) => !prev);
+                                    }}
                                     aria-label="Mở menu tài khoản"
                                     aria-expanded={accountOpen}
                                     className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pl-2 pr-1 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
