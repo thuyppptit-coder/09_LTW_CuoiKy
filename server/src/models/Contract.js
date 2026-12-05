@@ -30,6 +30,10 @@ const contractSchema = new mongoose.Schema(
       enum: ["active", "ended", "expired"],
       default: "active",
     },
+    hasUnpaidDebt: { type: Boolean, default: false },
+    unpaidDebtCount: { type: Number, min: 0, default: 0 },
+    unpaidDebtTotal: { type: Number, min: 0, default: 0 },
+    debtMarkedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
