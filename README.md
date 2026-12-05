@@ -3,7 +3,7 @@
 Bài tập lớn cuối kỳ môn **Lập trình Web**, **Đề 4: Quản lý nhà trọ**.
 Ứng dụng quản lý dãy trọ, phòng, hợp đồng, điện nước, hóa đơn, yêu cầu sửa chữa và doanh thu với 3 vai trò: **Khách**, **Người thuê (`tenant`)**, **Chủ trọ (`owner`)**.
 
-**Link triển khai:** _chưa cập nhật_ (client: …, server: …)
+**Link triển khai:** Frontend (Vercel): https://114-ltw-cuoi-ky.vercel.app · Backend (Render): _chưa cập nhật_
 
 ## Tính năng
 

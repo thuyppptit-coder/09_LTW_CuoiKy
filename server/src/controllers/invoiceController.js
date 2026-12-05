@@ -148,7 +148,6 @@ export const getInvoices = asyncHandler(async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
     // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
-    // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
     const filter = { roomId: { $in: await getOwnerRoomIds(req.user._id) } };
 
     // view: "todo" = chờ phát hành + chờ thu | "month" = tháng hiện tại | còn lại = tất cả
@@ -160,7 +159,18 @@ export const getInvoices = asyncHandler(async (req, res) => {
         filter.month = currentMonthVn();
     } else {
         if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
-        if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
+        if (req.query.status === "overdue") {
+            // Quá hạn = đã phát hành, chưa thu, hạn thanh toán trước hôm nay (cùng định nghĩa với dashboard).
+            // Hạn = dueDate; hóa đơn cũ không có dueDate thì lấy ngày phát hành + 7 ngày.
+            const today = startOfToday();
+            filter.status = "issued";
+            filter.$or = [
+                { dueDate: { $lt: today } },
+                { dueDate: null, issuedAt: { $lt: new Date(today.getTime() - DEFAULT_DUE_DAYS * DAY_MS) } },
+            ];
+        } else if (typeof req.query.status === "string" && req.query.status) {
+            filter.status = req.query.status;
+        }
     }
     // "Cần xử lý": tháng cũ nhất (nợ lâu nhất) lên đầu; các chế độ khác: tháng mới nhất lên đầu
     const sort = view === "todo" ? { month: 1, createdAt: 1 } : { month: -1, createdAt: -1 };

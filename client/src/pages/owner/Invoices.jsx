@@ -175,6 +175,7 @@ const Invoices = () => {
                                 {Object.entries(STATUS_LABELS).map(([value, label]) => (
                                     <option key={value} value={value}>{label}</option>
                                 ))}
+                                <option value="overdue">Quá hạn</option>
                             </select>
                         </div>
                     </div>
