@@ -84,7 +84,7 @@ const ActivityHistory = () => {
         [activities, filter]
     );
 
-    const loading = nrLoading && repLoading && invLoading;
+    const loading = nrLoading || repLoading || invLoading;
 
     return (
         <div className="space-y-6">

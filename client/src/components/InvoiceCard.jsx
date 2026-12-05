@@ -9,6 +9,7 @@ import {
     NEXT_LABELS,
     formatMoney,
     isInvoiceOverdue,
+    getEffectiveDueIso,
 } from "../utils/invoiceStatus";
 
 const InvoiceCard = ({ invoice, onDetail, onAction, onDelete }) => {
@@ -30,7 +31,7 @@ const InvoiceCard = ({ invoice, onDetail, onAction, onDelete }) => {
                     </div>
                     <p className="mt-1 text-xs opacity-70 tabular-nums">
                         Điện {invoice.electricOld} → {invoice.electricNew} · Nước {invoice.waterOld} → {invoice.waterNew}
-                        {invoice.dueDate ? ` · Hạn trả: ${formatDate(invoice.dueDate)}` : ""}
+                        {getEffectiveDueIso(invoice) ? ` · Hạn trả: ${formatDate(getEffectiveDueIso(invoice))}` : ""}
                     </p>
                     <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums">
                         {formatMoney(invoice.total)}

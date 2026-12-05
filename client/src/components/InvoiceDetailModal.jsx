@@ -2,7 +2,7 @@ import Modal from "./Modal";
 import Button from "./Button";
 import Badge from "./Badge";
 import { formatDate } from "../utils/format";
-import { formatMoney, isInvoiceOverdue } from "../utils/invoiceStatus";
+import { formatMoney, isInvoiceOverdue, getEffectiveDueIso } from "../utils/invoiceStatus";
 
 const InvoiceDetailModal = ({ invoice, onClose }) => {
     const overdue = isInvoiceOverdue(invoice);
@@ -74,7 +74,7 @@ const InvoiceDetailModal = ({ invoice, onClose }) => {
                                 <li className="flex items-center justify-between gap-4 py-2.5">
                                     <span className="opacity-70">Hạn thanh toán</span>
                                     <span className="flex items-center gap-2 font-medium tabular-nums">
-                                        <span>{invoice.dueDate ? formatDate(invoice.dueDate) : "Chưa cập nhật"}</span>
+                                        <span>{formatDate(getEffectiveDueIso(invoice)) || "Chưa cập nhật"}</span>
                                         {overdue && <Badge color="red">Quá hạn</Badge>}
                                     </span>
                                 </li>

@@ -6,18 +6,12 @@ import Badge from "./Badge";
 import Button from "./Button";
 import { ContractIcon } from "./Icons";
 import { formatDate, formatMoney, formatMonth } from "../utils/format";
+import { getCurrentRent, hasUpcomingRent } from "../utils/rent";
 
 const STATUS = {
     active: ["Đang hiệu lực", "green"],
     expired: ["Đã hết hạn", "yellow"],
     ended: ["Đã kết thúc", "gray"],
-};
-
-const getCurrentRent = (contract) => {
-    const currentMonth = new Date().toISOString().slice(0, 7);
-    return contract.nextRent != null && contract.nextRentFrom && contract.nextRentFrom <= currentMonth
-        ? contract.nextRent
-        : contract.rent;
 };
 
 const isExpiringSoon = (date) => {
@@ -67,7 +61,7 @@ const ContractCard = ({ contract, onEnd, onEditRent }) => {
                         {formatDate(contract.startDate)} → {formatDate(contract.endDate)} · {formatMoney(currentRent)}/tháng
                     </p>
                     <p className="mt-1 text-sm opacity-75 tabular-nums">Tiền cọc: {formatMoney(contract.deposit)}</p>
-                    {contract.nextRent != null && (
+                    {hasUpcomingRent(contract) && (
                         <p className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                             Giá hiện tại: {formatMoney(currentRent)} · Giá từ {formatMonth(contract.nextRentFrom)}: {formatMoney(contract.nextRent)}
                         </p>
