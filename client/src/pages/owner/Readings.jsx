@@ -8,7 +8,8 @@ import EmptyState from "../../components/EmptyState";
 import { GaugeIcon } from "../../components/Icons";
 import { validateRow } from "../../utils/readingValidation";
 
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+// Tháng hiện tại theo giờ Việt Nam (UTC+7), khớp với server
+const currentMonth = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7);
 
 const Readings = () => {
     const [month, setMonth] = useState(currentMonth());
@@ -24,12 +25,19 @@ const Readings = () => {
         const list = roomsRes.data?.data ?? [];
         const map = latestRes.data?.readings ?? {};
         const existingMap = latestRes.data?.existingInvoices ?? {};
-        return list.map((r) => ({
-            ...r,
-            electricOld: map[r._id]?.electricOld ?? 0,
-            waterOld: map[r._id]?.waterOld ?? 0,
-            existingInvoice: existingMap[r._id] ?? null,
-        }));
+        return list.map((r) => {
+            const prev = map[r._id];
+            const existing = existingMap[r._id] ?? null;
+            const pick = (field) => existing?.[field] ?? prev?.[field] ?? "";
+            return {
+                ...r,
+                // Chưa có hóa đơn tháng trước: chủ trọ tự nhập số công tơ lúc bắt đầu tính tiền
+                oldEditable: !prev && !existing,
+                electricOld: pick("electricOld"),
+                waterOld: pick("waterOld"),
+                existingInvoice: existing,
+            };
+        });
     }, [roomsRes.data, latestRes.data]);
 
     const inputRefs = useRef({});
@@ -56,6 +64,7 @@ const Readings = () => {
     );
 
     const pendingRooms = rooms.filter((r) => !r.existingInvoice);
+    const hasEditableOld = pendingRooms.some((r) => r.oldEditable);
     const invoicedCount = rooms.length - pendingRooms.length;
     const filled = results.filter((r) => !r.empty);
     const hasError = filled.some((r) => Object.keys(r.errors).length > 0);
@@ -84,7 +93,9 @@ const Readings = () => {
             setMessage({ text: "Còn dòng nhập sai, hãy sửa các ô màu đỏ trước khi lưu.", ok: false });
             const firstBad = filled.find((r) => Object.keys(r.errors).length > 0);
             if (firstBad) {
-                const field = firstBad.errors.electricNew ? "electricNew" : "waterNew";
+                const field = ["electricOld", "waterOld", "electricNew", "waterNew"].find(
+                    (f) => firstBad.errors[f]
+                );
                 inputRefs.current[`${firstBad.room._id}:${field}`]?.focus();
             }
             return;
@@ -100,8 +111,12 @@ const Readings = () => {
                     body: {
                         roomId: room._id,
                         month,
-                        electricOld: room.electricOld,
-                        waterOld: room.waterOld,
+                        electricOld: room.oldEditable
+                            ? Number(values[room._id].electricOld)
+                            : room.electricOld,
+                        waterOld: room.oldEditable
+                            ? Number(values[room._id].waterOld)
+                            : room.waterOld,
                         electricNew: Number(values[room._id].electricNew),
                         waterNew: Number(values[room._id].waterNew),
                     },
@@ -136,6 +151,7 @@ const Readings = () => {
                         id="month"
                         type="month"
                         value={month}
+                        max={currentMonth()}
                         onChange={handleMonthChange}
                         className="min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20"
                     />
@@ -146,6 +162,12 @@ const Readings = () => {
                         : `Đã nhập ${filled.length} / ${rooms.length} phòng`}
                 </p>
             </div>
+
+            {hasEditableOld && (
+                <p className="rounded-2xl bg-cream-card px-4 py-3 text-sm opacity-80 dark:bg-slate-900">
+                    Phòng chưa có hóa đơn tháng trước: nhập số công tơ lúc bắt đầu tính tiền vào ô "cũ".
+                </p>
+            )}
 
             {loadError && (
                 <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">

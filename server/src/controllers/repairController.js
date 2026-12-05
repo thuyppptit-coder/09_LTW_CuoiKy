@@ -15,35 +15,6 @@ const findTenantActiveContracts = async (tenantId) => {
     return Contract.find({ tenantId, status: "active" }).select("_id roomId");
 };
 
-// Tự dọn các yêu cầu sửa chữa thuộc hợp đồng đã kết thúc/không còn hiệu lực
-const cleanupEndedContractRepairs = async () => {
-    const Contract = mongoose.models.Contract;
-    if (!Contract) return;
-
-    const activeContracts = await Contract.find({ status: "active" })
-        .select("_id tenantId roomId")
-        .lean();
-
-    if (activeContracts.length === 0) {
-        await RepairRequest.deleteMany({});
-        return;
-    }
-
-    const activeIds = activeContracts.map((c) => c._id);
-    const activePairs = activeContracts.map((c) => ({
-        tenantId: c.tenantId,
-        roomId: c.roomId,
-    }));
-
-    await RepairRequest.deleteMany({
-        $nor: [
-            { contractId: { $in: activeIds } },
-            { contractId: null, $or: activePairs },
-            { contractId: { $exists: false }, $or: activePairs },
-        ],
-    });
-};
-
 // POST /api/repairs  (tenant, multipart/form-data)
 export const createRepair = asyncHandler(async (req, res) => {
     const { title, description, roomId: requestedRoomId } = req.body;
@@ -86,10 +57,21 @@ export const createRepair = asyncHandler(async (req, res) => {
     res.status(201).json({ repair });
 });
 
-// GET /api/repairs/mine  (tenant): chỉ yêu cầu thuộc hợp đồng đang hiệu lực của chính mình
+// GET /api/repairs/mine  (tenant): chỉ yêu cầu thuộc hợp đồng đang hiệu lực của chính mình.
+// Yêu cầu của hợp đồng đã kết thúc vẫn được giữ trong CSDL (chủ trọ còn xem lịch sử), chỉ không hiện cho người thuê.
 export const getMyRepairs = asyncHandler(async (req, res) => {
-    await cleanupEndedContractRepairs();
-    const query = RepairRequest.find({ tenantId: req.user._id }).sort({ createdAt: -1 });
+    const activeContracts = await findTenantActiveContracts(req.user._id);
+    const contractIds = activeContracts.map((c) => c._id);
+    const roomIds = activeContracts.map((c) => c.roomId);
+
+    const query = RepairRequest.find({
+        tenantId: req.user._id,
+        $or: [
+            { contractId: { $in: contractIds } },
+            // yêu cầu cũ chưa gắn hợp đồng: khớp theo phòng của hợp đồng đang hiệu lực
+            { contractId: null, roomId: { $in: roomIds } },
+        ],
+    }).sort({ createdAt: -1 });
     if (mongoose.models.Room) query.populate("roomId");
     const repairs = await query;
     res.json({ repairs });
@@ -97,7 +79,6 @@ export const getMyRepairs = asyncHandler(async (req, res) => {
 
 // GET /api/repairs?status=new&page=1&limit=10  (owner)
 export const getAllRepairs = asyncHandler(async (req, res) => {
-    await cleanupEndedContractRepairs();
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 

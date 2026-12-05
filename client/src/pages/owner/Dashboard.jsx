@@ -7,6 +7,7 @@ import Badge from "../../components/Badge";
 import Spinner from "../../components/Spinner";
 import { WalletIcon, AlertIcon, RoomIcon } from "../../components/Icons";
 import { STATUS_LABELS, STATUS_COLORS, formatMoney } from "../../utils/invoiceStatus";
+import { formatDate } from "../../utils/format";
 
 const DONUT_RADIUS = 54;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
@@ -100,6 +101,7 @@ const Dashboard = () => {
 
     const totalRooms = rooms.available + rooms.occupied + rooms.maintenance;
     const totalDebt = overdueList.reduce((sum, item) => sum + Number(item.totalDebt || 0), 0);
+    const lateRooms = overdueList.filter((item) => item.overdueCount > 0).length;
     const error = summary.error || overdue.error || revenue.error || recentInvoices.error;
 
     return (
@@ -121,7 +123,7 @@ const Dashboard = () => {
                 <StatCard
                     label="Đang nợ"
                     value={formatMoney(totalDebt)}
-                    hint={`${summary.data?.overdueRooms ?? overdueList.length} phòng`}
+                    hint={`${summary.data?.overdueRooms ?? overdueList.length} phòng${lateRooms > 0 ? `, ${lateRooms} quá hạn` : ""}`}
                     tone="blue"
                     icon={<AlertIcon className="h-4 w-4" />}
                 />
@@ -155,9 +157,13 @@ const Dashboard = () => {
                                         {visibleOverdue.map((item) => (
                                             <li key={item.roomId} className="flex items-center justify-between gap-2 py-2">
                                                 <div className="min-w-0">
-                                                    <p className="truncate font-semibold">Phòng {item.roomName ?? "—"}</p>
+                                                    <p className="flex items-center gap-2 font-semibold">
+                                                        <span className="truncate">Phòng {item.roomName ?? "—"}</span>
+                                                        {item.overdueCount > 0 && <Badge color="red">Quá hạn</Badge>}
+                                                    </p>
                                                     <p className="truncate text-xs opacity-70 tabular-nums">
                                                         {item.invoiceCount} tháng ({item.months.join(", ")})
+                                                        {item.earliestDue ? `, hạn sớm nhất ${formatDate(item.earliestDue)}` : ""}
                                                     </p>
                                                 </div>
                                                 <span className="shrink-0 font-bold text-rose-700 tabular-nums dark:text-rose-300">

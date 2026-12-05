@@ -4,7 +4,6 @@ import Contract from "../models/Contract.js";
 import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
-import RepairRequest from "../models/RepairRequest.js";
 import { notify } from "../services/notificationService.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,7 +60,8 @@ const updateRoomAvailability = async (roomId) => {
     endDate: { $gte: startOfToday },
   });
   if (currentContract) {
-    await Room.findByIdAndUpdate(roomId, { status: "occupied" });
+    // Chỉ đổi Trống -> Đang thuê. Không ghi đè phòng đang sửa.
+    await Room.updateOne({ _id: roomId, status: "available" }, { status: "occupied" });
     return;
   }
   await Room.updateOne({ _id: roomId, status: "occupied" }, { status: "available" });
@@ -357,13 +357,9 @@ export const endContract = async (req, res, next) => {
     contract.depositNote = String(req.body.depositNote || "").trim();
     contract.depositRefund = deposit - deduction;
     await contract.save();
-    await Room.findByIdAndUpdate(contract.roomId, { status: "available" });
-    await RepairRequest.deleteMany({
-      $or: [
-        { contractId: contract._id },
-        { tenantId: contract.tenantId, roomId: contract.roomId },
-      ],
-    });
+    // Tính lại trạng thái phòng theo các hợp đồng còn lại (không còn hợp đồng hiện tại thì về Trống).
+    // Yêu cầu sửa chữa được giữ nguyên để chủ trọ còn xem lịch sử.
+    await updateRoomAvailability(contract.roomId);
 
     res.json({
       message: isTenant ? "Đã hủy hợp đồng" : "Đã kết thúc hợp đồng và lưu quyết toán tiền cọc",
