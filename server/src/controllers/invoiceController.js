@@ -10,9 +10,9 @@ import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 import { notify } from "../services/notificationService.js";
 import { findBillableContract } from "../utils/billing.js";
 import { getOwnerRoomIds, assertOwnsRoom } from "../utils/ownership.js";
+import { DEFAULT_DUE_DAYS } from "../utils/invoiceDue.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DEFAULT_DUE_DAYS = 7; // mặc định hạn trả = ngày phát hành + 7 ngày
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Giờ Việt Nam = UTC+7 (cùng cách contractController tính "hôm nay")
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -57,7 +57,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(roomId)) {
         throw new AppError("roomId không hợp lệ", 400);
     }
-    if (!MONTH_REGEX.test(month || "")) {
+    if (typeof month !== "string" || !MONTH_REGEX.test(month)) {
         throw new AppError("Tháng phải có dạng YYYY-MM", 400);
     }
     // Không lập hóa đơn trước cho tháng chưa tới (so sánh chuỗi YYYY-MM đúng thứ tự thời gian)

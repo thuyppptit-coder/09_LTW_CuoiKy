@@ -7,10 +7,10 @@ import { findBillableRooms } from "../utils/billing.js";
 import { getOwnerRoomIds } from "../utils/ownership.js";
 import { currentYearVn } from "../utils/vnTime.js";
 import { expirePastContracts } from "./contractController.js";
+import { DEFAULT_DUE_DAYS } from "../utils/invoiceDue.js";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_DUE_DAYS = 7; // khớp invoiceController: hóa đơn cũ không có hạn thì coi hạn = ngày phát hành + 7 ngày
 
 // 0 giờ UTC của ngày hôm nay theo giờ Việt Nam (cùng kiểu lưu với dueDate: ngày ở 0 giờ UTC)
 const getTodayVnUtc = () => {

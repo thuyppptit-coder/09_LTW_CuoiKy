@@ -13,7 +13,8 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
 
     const { Invoice } = mongoose.models;
     if (!Invoice) {
-        return res.json({ invoices: [], page, totalPages: 0, total: 0, months: [], selectedMonth: "" });
+        const summary = { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
+        return res.json({ invoices: [], page, totalPages: 0, total: 0, months: [], selectedMonth: "", summary });
     }
 
     // BR-09: Chỉ lấy hóa đơn của chính người thuê hiện tại, ẩn draft.
@@ -52,10 +53,23 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
         .limit(limit);
     if (mongoose.models.Room) query.populate("roomId", "name");
 
-    const [invoices, total] = await Promise.all([
+    const [invoices, total, statusRows] = await Promise.all([
         query,
         Invoice.countDocuments(filter),
+        // Thống kê trên TOÀN BỘ hóa đơn của người thuê, không phụ thuộc phân trang và bộ lọc
+        Invoice.aggregate([
+            { $match: baseFilter },
+            { $group: { _id: "$status", count: { $sum: 1 }, total: { $sum: "$total" } } },
+        ]),
     ]);
+
+    const byStatus = Object.fromEntries(statusRows.map((row) => [row._id, row]));
+    const summary = {
+        unpaidCount: byStatus.issued?.count ?? 0,
+        unpaidTotal: byStatus.issued?.total ?? 0,
+        paidCount: byStatus.paid?.count ?? 0,
+        totalCount: statusRows.reduce((sum, row) => sum + row.count, 0),
+    };
 
     res.json({
         invoices,
@@ -64,6 +78,7 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
         total,
         months,
         selectedMonth,
+        summary,
     });
 });
 
