@@ -1,25 +1,19 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import api from "../../services/api";
 
 export const fetchRooms = createAsyncThunk(
   "rooms/fetchRooms",
-  async (params = {}, { rejectWithValue, signal }) => {
+  // publicView = true: trang công khai, gọi như khách để chỉ nhận phòng đang trống
+  async ({ publicView = false, ...params } = {}, { rejectWithValue, signal }) => {
     try {
       const qs = new URLSearchParams(
         Object.entries(params).filter(([, v]) => v !== "" && v !== undefined && v !== null)
       ).toString();
-      const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/rooms?${qs}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        signal,
-      });
-      const json = await res.json();
-      if (!res.ok) return rejectWithValue(json.message || "Không thể tải danh sách phòng");
-      return json;
+      return await api(`/rooms?${qs}`, { signal, auth: !publicView });
     } catch (err) {
       if (err.name === "AbortError") throw err;
-      return rejectWithValue("Không thể kết nối đến máy chủ");
+      // TypeError = lỗi mạng/CORS; còn lại là thông báo từ api()
+      return rejectWithValue(err.name === "TypeError" ? "Không thể kết nối đến máy chủ" : err.message);
     }
   }
 );
