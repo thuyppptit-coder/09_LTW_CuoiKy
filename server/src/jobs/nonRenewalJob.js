@@ -125,7 +125,7 @@ const autoAcknowledgePendingRequests = async (now) => {
 };
 
 // Việc 2 & 3: Xử lý hợp đồng đã qua ngày endDate theo giờ Asia/Ho_Chi_Minh
-const processPastEndDateContracts = async (now) => {
+export const processPastEndDateContracts = async (now) => {
   const { renewalPeriodMonths } = getNonRenewalPolicy();
   const todayVnDay = getVnDayIndex(now);
 
@@ -163,16 +163,30 @@ const processPastEndDateContracts = async (now) => {
       if (session) ackReqQuery.session(session);
       const ackRequest = await ackReqQuery;
 
-      if (ackRequest) {
+      // Phòng đã có hợp đồng kế tiếp nằm trong khoảng gia hạn thì không được gia hạn đè lên
+      const newEndDate = addMonthsToDate(contract.endDate, renewalPeriodMonths);
+      const nextQuery = Contract.exists({
+        roomId: contract.roomId,
+        _id: { $ne: contract._id },
+        status: "active",
+        startDate: { $gt: contract.startDate, $lte: newEndDate },
+      });
+      if (session) nextQuery.session(session);
+      const nextContract = await nextQuery;
+
+      if (ackRequest || nextContract) {
         const unpaidSummary = await getUnpaidInvoicesSummary(contract._id, session);
         const hasDebt = unpaidSummary.count > 0;
+        const reason = ackRequest
+          ? "Hết hạn theo yêu cầu không gia hạn"
+          : "Hết hạn do phòng đã có hợp đồng kế tiếp";
 
         const updateRes = await Contract.updateOne(
           { _id: contract._id, status: "active", endDate: contract.endDate },
           {
             $set: {
               status: "expired",
-              endedAt: contract.endedAt || now,
+              endedAt: contract.endedAt || contract.endDate,
               hasOutstandingDebt: hasDebt,
               unpaidDebtCount: unpaidSummary.count,
               unpaidDebtTotal: unpaidSummary.total,
@@ -186,8 +200,8 @@ const processPastEndDateContracts = async (now) => {
                 actorId: null,
                 actorRole: "system",
                 note: hasDebt
-                  ? `Hết hạn theo yêu cầu không gia hạn; còn nợ ${unpaidSummary.count} hóa đơn (${formatVnd(unpaidSummary.total)}).`
-                  : "Hết hạn theo yêu cầu không gia hạn.",
+                  ? `${reason}; còn nợ ${unpaidSummary.count} hóa đơn (${formatVnd(unpaidSummary.total)}).`
+                  : `${reason}.`,
                 at: now,
               },
             },
@@ -202,10 +216,16 @@ const processPastEndDateContracts = async (now) => {
           roomId: contract.roomId,
           _id: { $ne: contract._id },
           status: "active",
-        }).select("endDate");
+        }).select("startDate endDate");
         if (session) otherActiveQuery.session(session);
         const otherActives = await otherActiveQuery;
-        const hasAnotherActive = otherActives.some((c) => c.endDate && getVnDayIndex(c.endDate) >= todayVnDay);
+        // Chỉ giữ phòng "Đang thuê" nếu có hợp đồng khác đã bắt đầu và còn hạn
+        const hasAnotherActive = otherActives.some(
+          (c) =>
+            c.endDate &&
+            getVnDayIndex(c.startDate) <= todayVnDay &&
+            getVnDayIndex(c.endDate) >= todayVnDay
+        );
 
         if (!hasAnotherActive) {
           const roomRes = await Room.updateOne(
@@ -227,7 +247,7 @@ const processPastEndDateContracts = async (now) => {
           link: "/tenant",
           dedupeKey: `contract_expired:${contract._id}:${contract.endDate.toISOString().slice(0, 10)}`,
           contractId: contract._id,
-          requestId: ackRequest._id,
+          requestId: ackRequest?._id,
           session,
         });
 
@@ -246,7 +266,7 @@ const processPastEndDateContracts = async (now) => {
               },
               dedupeKey: `owner_contract_expired_debt:${contract._id}`,
               contractId: contract._id,
-              requestId: ackRequest._id,
+              requestId: ackRequest?._id,
               session,
             });
           }
@@ -257,7 +277,6 @@ const processPastEndDateContracts = async (now) => {
 
       // VIỆC 3: Tự gia hạn hợp đồng
       const previousEndDate = contract.endDate;
-      const newEndDate = addMonthsToDate(previousEndDate, renewalPeriodMonths);
 
       const renewRes = await Contract.updateOne(
         { _id: contract._id, status: "active", endDate: previousEndDate },

@@ -5,6 +5,7 @@ import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 import { notify } from "../services/notificationService.js";
+import { processPastEndDateContracts } from "../jobs/nonRenewalJob.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_STATUSES = ["active", "expired", "ended"];
@@ -67,25 +68,18 @@ const updateRoomAvailability = async (roomId) => {
   await Room.updateOne({ _id: roomId, status: "occupied" }, { status: "available" });
 };
 
+// Xử lý hợp đồng quá hạn theo cùng quy tắc với cron (tự gia hạn hoặc hết hạn),
+// sau đó đồng bộ lại trạng thái phòng.
 export const expirePastContracts = async () => {
   const startOfToday = getTodayVnUtc();
-  const [expiredContracts, currentContracts] = await Promise.all([
-    Contract.find({ status: "active", endDate: { $lt: startOfToday } }).select("roomId"),
-    Contract.find({
-      status: "active",
-      startDate: { $lte: startOfToday },
-      endDate: { $gte: startOfToday },
-    }).select("roomId"),
-  ]);
-  if (expiredContracts.length > 0) {
-    await Contract.updateMany(
-      { _id: { $in: expiredContracts.map((contract) => contract._id) }, status: "active" },
-      { $set: { status: "expired" } }
-    );
-  }
-  const roomIds = [...new Set(
-    [...expiredContracts, ...currentContracts].map((contract) => String(contract.roomId))
-  )];
+  const affected = await Contract.find({
+    status: "active",
+    $or: [{ endDate: { $lt: startOfToday } }, { startDate: { $lte: startOfToday } }],
+  }).select("roomId");
+
+  await processPastEndDateContracts(new Date());
+
+  const roomIds = new Set(affected.map((contract) => String(contract.roomId)));
   for (const roomId of roomIds) {
     await updateRoomAvailability(roomId);
   }
@@ -267,11 +261,16 @@ export const updateContractRent = async (req, res, next) => {
       });
     }
 
-    const now = new Date();
+    const vnNow = new Date(Date.now() + VN_OFFSET_MS);
+    const currentMonth = vnNow.toISOString().slice(0, 7);
+    // Giá đã lên lịch trước đó mà đã đến kỳ áp dụng thì chốt thành giá hiện tại
+    if (contract.nextRent != null && contract.nextRentFrom && contract.nextRentFrom <= currentMonth) {
+      contract.rent = contract.nextRent;
+    }
     const oldRent = contract.rent;
-    const nextMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1));
+    const nextMonth = new Date(Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth() + 1, 1));
     contract.nextRent = rent;
-    contract.nextRentFrom = `${nextMonth.getUTCFullYear()}-${String(nextMonth.getUTCMonth() + 1).padStart(2, "0")}`;
+    contract.nextRentFrom = nextMonth.toISOString().slice(0, 7);
     await contract.save();
 
     const room = await Room.findById(contract.roomId?._id ?? contract.roomId).select("name");
