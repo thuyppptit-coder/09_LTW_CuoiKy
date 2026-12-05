@@ -1,7 +1,9 @@
 import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
+import Building from "../models/Building.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { findBillableRooms } from "../utils/billing.js";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -168,4 +170,18 @@ export const getLatestReadings = asyncHandler(async (req, res) => {
     );
 
     res.json({ readings, existingInvoices });
+});
+
+// GET /api/stats/billable-rooms?month=2026-12 (owner)
+// Các phòng của chủ trọ có hợp đồng giao với tháng đó (kể cả hợp đồng đã kết thúc hoặc hết hạn),
+// để nhập được chỉ số tháng cuối khi phòng đã về trạng thái Trống.
+export const getBillableRooms = asyncHandler(async (req, res) => {
+    const month = req.query.month;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || "")) {
+        throw new AppError("Tháng phải có dạng YYYY-MM", 400);
+    }
+    const buildingIds = await Building.find({ ownerId: req.user._id }).distinct("_id");
+    const roomIds = await Room.find({ buildingId: { $in: buildingIds } }).distinct("_id");
+    const data = await findBillableRooms(roomIds, month);
+    res.json({ data });
 });
