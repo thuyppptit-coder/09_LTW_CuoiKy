@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { useDispatch } from "react-redux";
+import api from "../services/api";
+import { fetchContracts } from "../features/contracts/contractSlice";
 import Badge from "./Badge";
 import Button from "./Button";
 import { ContractIcon } from "./Icons";
@@ -26,9 +30,28 @@ const isExpiringSoon = (date) => {
 };
 
 const ContractCard = ({ contract, onEnd, onEditRent }) => {
+    const dispatch = useDispatch();
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
     const [statusLabel, statusColor] = STATUS[contract.status] || ["Không xác định", "gray"];
     const active = contract.status === "active";
     const currentRent = getCurrentRent(contract);
+
+    const toggleTenantEnd = async () => {
+        setSaving(true);
+        setError("");
+        try {
+            await api(`/contracts/${contract._id}/allow-end`, {
+                method: "PATCH",
+                body: { allowed: !contract.tenantEndAllowed },
+            });
+            dispatch(fetchContracts());
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
 
     return (
         <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-cream-card p-5 dark:bg-slate-900">
@@ -54,12 +77,23 @@ const ContractCard = ({ contract, onEnd, onEditRent }) => {
                             Hợp đồng sắp hết hạn trong 30 ngày
                         </p>
                     )}
+                    {active && contract.tenantEndAllowed && (
+                        <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                            Người thuê đang được phép tự kết thúc
+                        </p>
+                    )}
+                    {error && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
                 </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 <Badge color={statusColor}>{statusLabel}</Badge>
                 {active && onEditRent && (
                     <Button variant="secondary" onClick={() => onEditRent(contract)}>Sửa giá thuê</Button>
+                )}
+                {active && onEnd && (
+                    <Button variant="secondary" disabled={saving} onClick={toggleTenantEnd}>
+                        {contract.tenantEndAllowed ? "Thu hồi quyền kết thúc" : "Cho phép người thuê kết thúc"}
+                    </Button>
                 )}
                 {active && onEnd && (
                     <Button variant="danger" onClick={() => onEnd(contract)}>Kết thúc hợp đồng</Button>

@@ -30,6 +30,8 @@ const contractSchema = new mongoose.Schema(
       enum: ["active", "ended", "expired"],
       default: "active",
     },
+    // Chủ trọ bật thì người thuê mới được tự kết thúc hợp đồng
+    tenantEndAllowed: { type: Boolean, default: false },
     hasOutstandingDebt: { type: Boolean, default: false },
     unpaidDebtCount: { type: Number, min: 0, default: 0 },
     unpaidDebtTotal: { type: Number, min: 0, default: 0 },

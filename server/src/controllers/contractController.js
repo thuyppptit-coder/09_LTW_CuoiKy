@@ -294,6 +294,31 @@ export const updateContractRent = async (req, res, next) => {
   }
 };
 
+// Chủ trọ cho phép (hoặc thu hồi quyền) người thuê tự kết thúc hợp đồng
+export const allowTenantEnd = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã hợp đồng không hợp lệ" });
+    }
+    if (typeof req.body?.allowed !== "boolean") {
+      return res.status(400).json({ message: "Thiếu giá trị cho phép (true/false)" });
+    }
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ message: "Không tìm thấy hợp đồng" });
+    const ownerError = await checkContractOwner(contract, req.user._id);
+    if (ownerError) return res.status(403).json({ message: ownerError });
+    if (contract.status !== "active") {
+      return res.status(400).json({ message: "Hợp đồng không còn hiệu lực" });
+    }
+
+    contract.tenantEndAllowed = req.body.allowed;
+    await contract.save();
+    res.json({ data: contract });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const endContract = async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -306,6 +331,9 @@ export const endContract = async (req, res, next) => {
     if (isTenant) {
       if (String(contract.tenantId) !== String(req.user._id)) {
         return res.status(403).json({ message: "Bạn không có quyền hủy hợp đồng này" });
+      }
+      if (!contract.tenantEndAllowed) {
+        return res.status(403).json({ message: "Chủ trọ chưa cho phép bạn kết thúc hợp đồng này" });
       }
     } else {
       const ownerError = await checkContractOwner(contract, req.user._id);
