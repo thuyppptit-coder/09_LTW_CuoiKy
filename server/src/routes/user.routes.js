@@ -7,7 +7,7 @@ const router = express.Router();
 // GET /api/users?role=tenant
 router.get("/", protect, authorize("owner"), async (req, res, next) => {
   try {
-    const filter = {};
+    const filter = { deletedAt: null }; // ẩn tài khoản đã xóa
     if (req.query.role) {
       if (!["owner", "tenant"].includes(req.query.role)) {
         return res.status(400).json({ message: "Vai trò lọc không hợp lệ" });

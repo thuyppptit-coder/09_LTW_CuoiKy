@@ -8,7 +8,8 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import { RoomIcon, ContractIcon, WalletIcon, HomeIcon, InvoiceIcon } from "../../components/Icons";
-import { formatMoney, formatDate } from "../../utils/format";
+import { formatMoney, formatDate, formatMonth } from "../../utils/format";
+import { getCurrentRent, hasUpcomingRent } from "../../utils/rent";
 import { imageUrl } from "../../utils/imageUrl";
 import TenantEndContract from "../../components/TenantEndContract";
 
@@ -176,9 +177,9 @@ const Overview = () => {
         );
     }
 
-    const totalRent = contracts.reduce((sum, c) => sum + Number(c.rent || 0), 0);
+    const totalRent = contracts.reduce((sum, c) => sum + Number(getCurrentRent(c) || 0), 0);
     const totalDeposit = contracts.reduce((sum, c) => sum + Number(c.deposit || 0), 0);
-    const totalUnpaidInvoices = (unpaidData?.invoices ?? []).length;
+    const totalUnpaidInvoices = unpaidData?.summary?.unpaidCount ?? 0;
     const roomNames = contracts.map((c) => c.roomId?.name).filter(Boolean).join(", ");
 
     return (
@@ -411,7 +412,12 @@ const Overview = () => {
                                                     </p>
                                                 )}
                                             </div>
-                                            <Row label="Tiền thuê">{formatMoney(contract.rent)} / tháng</Row>
+                                            <Row label="Tiền thuê">{formatMoney(getCurrentRent(contract))} / tháng</Row>
+                                            {hasUpcomingRent(contract) && (
+                                                <Row label={`Giá từ ${formatMonth(contract.nextRentFrom)}`}>
+                                                    {formatMoney(contract.nextRent)} / tháng
+                                                </Row>
+                                            )}
                                             <Row label="Tiền cọc">{formatMoney(depositAmount)}</Row>
                                             {Number(contract.renewalCount || 0) > 0 && (
                                                 <Row label="Số lần tự gia hạn">{contract.renewalCount} lần</Row>

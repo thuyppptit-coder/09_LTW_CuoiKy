@@ -50,6 +50,13 @@ export default function BuildingDetailPage() {
     const [lightboxIdx, setLightboxIdx] = useState(-1);
     const [selectedRoom, setSelectedRoom] = useState(null);
     const [showVisitModal, setShowVisitModal] = useState(false);
+    // Phòng khách chọn khi hẹn xem; rỗng = chưa chọn phòng, hẹn xem chung cả dãy
+    const [visitRoomId, setVisitRoomId] = useState("");
+
+    const closeVisitModal = () => {
+        setShowVisitModal(false);
+        setVisitRoomId("");
+    };
 
     if (loading) return <Spinner />;
     if (error || !data?.data) {
@@ -70,6 +77,7 @@ export default function BuildingDetailPage() {
 
     const building = data.data;
     const rooms = building.rooms || [];
+    const availableRooms = rooms.filter((room) => room.status === "available");
     const amenities = getBuildingAmenities(building);
 
     // Gộp ảnh không gian chung + ảnh đại diện phòng tạo Bento Grid Gallery chuẩn Booking (không trùng URL)
@@ -324,7 +332,7 @@ export default function BuildingDetailPage() {
             {showVisitModal && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-                    onClick={() => setShowVisitModal(false)}
+                    onClick={closeVisitModal}
                 >
                     <div
                         className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900"
@@ -339,14 +347,37 @@ export default function BuildingDetailPage() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setShowVisitModal(false)}
+                                onClick={closeVisitModal}
+                                aria-label="Đóng"
                                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800"
                             >
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
+                        {/* Phòng là tuỳ chọn: không chọn thì liên hệ không gắn phòng nào (hẹn xem chung cả dãy) */}
+                        <div className="mb-4">
+                            <label
+                                htmlFor="visit-room"
+                                className="mb-1.5 block text-sm font-medium text-ink/80 dark:text-slate-200"
+                            >
+                                Phòng muốn xem (không bắt buộc)
+                            </label>
+                            <select
+                                id="visit-room"
+                                value={visitRoomId}
+                                onChange={(e) => setVisitRoomId(e.target.value)}
+                                className="min-h-10 w-full rounded-xl border border-black/10 bg-white/80 px-3.5 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand/25 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100"
+                            >
+                                <option value="">Chưa chọn — xem chung cả dãy</option>
+                                {availableRooms.map((room) => (
+                                    <option key={room._id} value={room._id}>
+                                        Phòng {room.name} · {formatMoney(room.price)}/tháng
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                         <ContactForm
-                            roomId={rooms.find((r) => r.status === "available")?._id || null}
+                            roomId={visitRoomId || null}
                             defaultMessage={`Chào anh/chị, mình muốn hẹn lịch đến xem trực tiếp các phòng đang trống tại ${building.name} (${building.address}).`}
                         />
                     </div>

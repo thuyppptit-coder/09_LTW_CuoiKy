@@ -6,6 +6,7 @@ import Button from "../components/Button";
 import RoomDetailView from "../components/RoomDetailView";
 import Spinner from "../components/Spinner";
 import { formatDate, formatMoney, formatMonth } from "../utils/format";
+import { getCurrentRent, hasUpcomingRent } from "../utils/rent";
 
 const InfoRow = ({ label, children }) => (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 py-2.5 last:border-b-0 dark:border-white/10">
@@ -99,8 +100,8 @@ const RoomDetail = () => {
                         <InfoRow label="Thời hạn">
                             {formatDate(contract.startDate)} → {formatDate(contract.endDate)}
                         </InfoRow>
-                        <InfoRow label="Giá thuê hợp đồng">{formatMoney(contract.rent)}/tháng</InfoRow>
-                        {contract.nextRent != null && contract.nextRentFrom && (
+                        <InfoRow label="Giá thuê hợp đồng">{formatMoney(getCurrentRent(contract))}/tháng</InfoRow>
+                        {hasUpcomingRent(contract) && (
                             <InfoRow label={`Giá từ ${formatMonth(contract.nextRentFrom)}`}>
                                 {formatMoney(contract.nextRent)}/tháng
                             </InfoRow>

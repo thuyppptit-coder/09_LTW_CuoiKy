@@ -23,20 +23,9 @@ const Invoices = () => {
     const [statusOverride, setStatusOverride] = useState(() => (hasExplicitStatus ? initialStatusParam : null));
     const [page, setPage] = useState(1);
 
-    // Lấy toàn bộ hóa đơn để tính 3 thẻ tóm tắt và quyết định bộ lọc mặc định
-    const { data: summaryData, loading: summaryLoading } = useFetch("/invoices/mine?month=all&limit=200");
-
-    const summary = useMemo(() => {
-        const list = summaryData?.invoices ?? [];
-        const unpaid = list.filter((inv) => inv.status === "issued");
-        const paid = list.filter((inv) => inv.status === "paid");
-        return {
-            unpaidCount: unpaid.length,
-            unpaidTotal: unpaid.reduce((sum, inv) => sum + Number(inv.total || 0), 0),
-            paidCount: paid.length,
-            totalCount: summaryData?.total ?? list.length,
-        };
-    }, [summaryData]);
+    // Server tính sẵn số liệu tổng hợp cho 3 thẻ tóm tắt và bộ lọc mặc định
+    const { data: summaryData, loading: summaryLoading } = useFetch("/invoices/mine?month=all&limit=1");
+    const summary = summaryData?.summary ?? { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
 
     // Mặc định: nếu có hóa đơn chưa thanh toán -> hiển thị status=issued; ngược lại -> tất cả hóa đơn mới nhất
     const month = monthOverride ?? "all";

@@ -75,6 +75,10 @@ export const uploadRepairImages = async (files = []) => {
     if (hasCloudinaryConfig()) {
         return Promise.all(files.map((file) => uploadBufferToCloudinary(file)));
     }
+    // Ổ đĩa hosting là tạm thời: ở production không lưu cục bộ để tránh mất ảnh âm thầm
+    if (process.env.NODE_ENV === "production") {
+        throw new AppError("Chưa cấu hình Cloudinary nên không thể tải ảnh lên", 503);
+    }
     return Promise.all(files.map((file) => saveBufferLocally(file)));
 };
 

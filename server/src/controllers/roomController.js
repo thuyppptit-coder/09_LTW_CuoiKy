@@ -82,7 +82,8 @@ const getRoomDeleteReasons = async (roomIds) => {
 
 export const getRooms = async (req, res, next) => {
   try {
-    await expirePastContracts();
+    // Khách chỉ đọc, không kích hoạt ghi DB (cron đã lo); chủ trọ thì đồng bộ ngay
+    if (isOwner(req)) await expirePastContracts();
     const {
       page = 1,
       limit = 6,
@@ -208,7 +209,7 @@ export const getRoomById = async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ message: "Mã phòng không hợp lệ" });
     }
-    await expirePastContracts();
+    if (isOwner(req)) await expirePastContracts();
     const room = await Room.findById(req.params.id).populate({
       path: "buildingId",
       select: "name address electricPrice waterPrice serviceFee images ownerId",

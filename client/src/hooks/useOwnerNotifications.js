@@ -23,7 +23,7 @@ const useOwnerNotifications = (enabled, pathname) => {
 
             const [repairRes, contactRes] = await Promise.allSettled([
                 api("/repairs?status=new&page=1&limit=1", { signal: controller.signal }),
-                api("/contacts", { signal: controller.signal }),
+                api(`/contacts?status=${encodeURIComponent("Mới")}`, { signal: controller.signal }),
             ]);
 
             if (controller.signal.aborted) return;
@@ -35,7 +35,7 @@ const useOwnerNotifications = (enabled, pathname) => {
                         : prev.repairs,
                 contacts:
                     contactRes.status === "fulfilled"
-                        ? (contactRes.value?.data ?? []).filter((c) => c.status === "Mới").length
+                        ? (contactRes.value?.data ?? []).length
                         : prev.contacts,
             }));
         };

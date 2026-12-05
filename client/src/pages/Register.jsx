@@ -12,7 +12,9 @@ const validate = ({ name, email, password, confirm, phone }) => {
     else if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = "Email không hợp lệ";
     if (password.length < 6) errors.password = "Mật khẩu tối thiểu 6 ký tự";
     if (confirm !== password) errors.confirm = "Mật khẩu nhập lại không khớp";
-    if (phone && !/^0\d{9}$/.test(phone)) errors.phone = "Số điện thoại gồm 10 số, bắt đầu bằng 0";
+    if (phone && (!/^0\d{9}$/.test(phone) || /^0(\d)\1{8}$/.test(phone))) {
+        errors.phone = "Số điện thoại gồm 10 số, bắt đầu bằng 0 và không lặp cùng một số";
+    }
     return errors;
 };
 

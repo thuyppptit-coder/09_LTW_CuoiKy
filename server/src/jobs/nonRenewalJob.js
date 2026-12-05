@@ -16,6 +16,7 @@ import {
   getVnDayIndex,
 } from "../controllers/nonRenewalController.js";
 import { notify } from "../services/notificationService.js";
+import { getEffectiveDueDate } from "../utils/invoiceDue.js";
 
 const EXPIRING_MILESTONES = [60, 30, 7];
 
@@ -216,15 +217,12 @@ export const processPastEndDateContracts = async (now) => {
           roomId: contract.roomId,
           _id: { $ne: contract._id },
           status: "active",
-        }).select("startDate endDate");
+        }).select("endDate");
         if (session) otherActiveQuery.session(session);
         const otherActives = await otherActiveQuery;
-        // Chỉ giữ phòng "Đang thuê" nếu có hợp đồng khác đã bắt đầu và còn hạn
+        // Giữ phòng "Đang thuê" nếu còn hợp đồng khác chưa hết hạn (kể cả sắp bắt đầu)
         const hasAnotherActive = otherActives.some(
-          (c) =>
-            c.endDate &&
-            getVnDayIndex(c.startDate) <= todayVnDay &&
-            getVnDayIndex(c.endDate) >= todayVnDay
+          (c) => c.endDate && getVnDayIndex(c.endDate) >= todayVnDay
         );
 
         if (!hasAnotherActive) {
@@ -331,16 +329,17 @@ export const processPastEndDateContracts = async (now) => {
 
 // Việc 4: Nhắc hóa đơn sắp đến hạn (còn 3 ngày) & quá hạn (tối đa mỗi 3 ngày 1 lần)
 const runInvoiceNotificationReminders = async (now) => {
-  const issuedInvoices = await Invoice.find({
-    status: "issued",
-    dueDate: { $ne: null },
-  }).select("_id tenantId contractId roomId month total dueDate");
+  const issuedInvoices = await Invoice.find({ status: "issued" }).select(
+    "_id tenantId contractId roomId month total dueDate issuedAt"
+  );
 
   let invoiceDueSoonCount = 0;
   let invoiceOverdueCount = 0;
 
   for (const inv of issuedInvoices) {
-    const daysLeft = getRemainingDaysVn(inv.dueDate, now);
+    const dueDate = getEffectiveDueDate(inv);
+    if (!dueDate) continue;
+    const daysLeft = getRemainingDaysVn(dueDate, now);
     if (daysLeft === 3) {
       const created = await notify({
         recipientId: inv.tenantId,
@@ -349,7 +348,7 @@ const runInvoiceNotificationReminders = async (now) => {
           invoiceId: inv._id,
           month: inv.month,
           total: inv.total,
-          dueDate: inv.dueDate,
+          dueDate,
           daysLeft: 3,
         },
         link: "/tenant/invoices?status=issued",
@@ -368,7 +367,7 @@ const runInvoiceNotificationReminders = async (now) => {
           invoiceId: inv._id,
           month: inv.month,
           total: inv.total,
-          dueDate: inv.dueDate,
+          dueDate,
           overdueDays,
         },
         link: "/tenant/invoices?status=issued",
@@ -422,9 +421,18 @@ const runContractExpiringReminders = async (now) => {
   return { contractExpiringCount };
 };
 
+// Phòng còn hợp đồng chưa hết hạn (kể cả sắp bắt đầu) mà đang Trống thì chuyển sang Đang thuê
+export const syncHeldRooms = async (now = new Date()) => {
+  // 0 giờ UTC của ngày hôm nay theo giờ Việt Nam (cùng kiểu lưu với endDate)
+  const today = new Date(getVnDayIndex(now) * 24 * 60 * 60 * 1000);
+  const roomIds = await Contract.distinct("roomId", { status: "active", endDate: { $gte: today } });
+  await Room.updateMany({ _id: { $in: roomIds }, status: "available" }, { status: "occupied" });
+};
+
 export const runNonRenewalDailyJob = async (now = new Date()) => {
   const autoAcknowledgedCount = await autoAcknowledgePendingRequests(now);
   const contractStats = await processPastEndDateContracts(now);
+  await syncHeldRooms(now);
   const invoiceStats = await runInvoiceNotificationReminders(now);
   const expiringStats = await runContractExpiringReminders(now);
   const summary = {

@@ -13,6 +13,8 @@ const roomSchema = new mongoose.Schema(
     area: { type: Number, required: true, min: 1 },
     description: { type: String, default: "" },
     images: [{ type: String }],
+    // Khóa tạm khi đang lập hợp đồng, chống hai request đồng thời
+    contractLockUntil: { type: Date, select: false },
     status: {
       type: String,
       enum: ["available", "occupied", "maintenance"],

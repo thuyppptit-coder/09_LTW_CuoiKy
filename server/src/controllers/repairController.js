@@ -4,6 +4,7 @@ import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { uploadRepairImages } from "../middleware/upload.js";
 import { changeRepairStatus } from "../services/repairService.js";
+import { getOwnerRoomIds, assertOwnsRoom } from "../utils/ownership.js";
 
 // Chỉ cho đi tới trạng thái kế tiếp: Mới -> Đang xử lý -> Xong
 const NEXT_STATUS = { new: "in_progress", in_progress: "done" };
@@ -82,7 +83,8 @@ export const getAllRepairs = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
-    const filter = {};
+    // Chỉ yêu cầu của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
+    const filter = { roomId: { $in: await getOwnerRoomIds(req.user._id) } };
     if (req.query.status) filter.status = req.query.status;
 
     const query = RepairRequest.find(filter)
@@ -102,6 +104,10 @@ export const getAllRepairs = asyncHandler(async (req, res) => {
 
 // PATCH /api/repairs/:id/status  (owner)
 export const updateRepairStatus = asyncHandler(async (req, res) => {
+    const target = await RepairRequest.findById(req.params.id).select("roomId");
+    if (!target) throw new AppError("Không tìm thấy yêu cầu sửa chữa", 404);
+    await assertOwnsRoom(target.roomId, req.user._id); // phòng của chủ trọ khác -> 403
+
     const repair = await changeRepairStatus(req.params.id, req.body.status, {
         reason: req.body.reason || "",
     });

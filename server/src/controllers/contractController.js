@@ -5,7 +5,7 @@ import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 import { notify } from "../services/notificationService.js";
-import { processPastEndDateContracts } from "../jobs/nonRenewalJob.js";
+import { processPastEndDateContracts, syncHeldRooms } from "../jobs/nonRenewalJob.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_STATUSES = ["active", "expired", "ended"];
@@ -54,13 +54,13 @@ const addMonths = (date, months) => {
 
 const updateRoomAvailability = async (roomId) => {
   const startOfToday = getTodayVnUtc();
-  const currentContract = await Contract.exists({
+  // Hợp đồng đang chạy hoặc sắp bắt đầu đều giữ phòng ở trạng thái Đang thuê
+  const holdingContract = await Contract.exists({
     roomId,
     status: "active",
-    startDate: { $lte: startOfToday },
     endDate: { $gte: startOfToday },
   });
-  if (currentContract) {
+  if (holdingContract) {
     // Chỉ đổi Trống -> Đang thuê. Không ghi đè phòng đang sửa.
     await Room.updateOne({ _id: roomId, status: "available" }, { status: "occupied" });
     return;
@@ -83,7 +83,36 @@ export const expirePastContracts = async () => {
   for (const roomId of roomIds) {
     await updateRoomAvailability(roomId);
   }
+
+  // Đồng bộ cả dữ liệu cũ: phòng có hợp đồng bắt đầu trong tương lai mà vẫn đang Trống
+  await syncHeldRooms();
 };
+
+// Trả hợp đồng đã populate để client cập nhật state mà không mất tên phòng, người thuê
+const findPopulatedContract = (id) =>
+  Contract.findById(id)
+    .populate("roomId", "name price deposit area status buildingId")
+    .populate("tenantId", "name email phone");
+
+const CONTRACT_LOCK_MS = 15000;
+
+// Khóa phòng bằng một lệnh cập nhật nguyên tử; trả null nếu request khác đang giữ khóa
+const acquireRoomLock = async (roomId) => {
+  const lockUntil = new Date(Date.now() + CONTRACT_LOCK_MS);
+  const result = await Room.updateOne(
+    { _id: roomId, $or: [{ contractLockUntil: null }, { contractLockUntil: { $lt: new Date() } }] },
+    { $set: { contractLockUntil: lockUntil } },
+    { timestamps: false }
+  );
+  return result.modifiedCount === 1 ? lockUntil : null;
+};
+
+const releaseRoomLock = (roomId, lockUntil) =>
+  Room.updateOne(
+    { _id: roomId, contractLockUntil: lockUntil },
+    { $unset: { contractLockUntil: 1 } },
+    { timestamps: false }
+  );
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -149,6 +178,7 @@ export const getContractSettlement = async (req, res, next) => {
 };
 
 export const createContract = async (req, res, next) => {
+  let lock = null;
   try {
     const { roomId, tenantId } = req.body;
     const startDate = parseIsoDate(req.body.startDate);
@@ -179,7 +209,7 @@ export const createContract = async (req, res, next) => {
     }
 
     const tenant = await User.findById(tenantId);
-    if (!tenant || tenant.role !== "tenant") {
+    if (!tenant || tenant.role !== "tenant" || tenant.deletedAt) {
       return res.status(400).json({ message: "Người thuê không hợp lệ, phải là tài khoản người thuê" });
     }
     const room = await Room.findById(roomId);
@@ -190,6 +220,13 @@ export const createContract = async (req, res, next) => {
     if (room.status === "maintenance") {
       return res.status(400).json({ message: "Phòng đang bảo trì, không thể tạo hợp đồng" });
     }
+
+    // Giữ khóa từ lúc kiểm tra trùng đến lúc tạo xong
+    const lockUntil = await acquireRoomLock(roomId);
+    if (!lockUntil) {
+      return res.status(409).json({ message: "Phòng đang được lập hợp đồng, vui lòng thử lại" });
+    }
+    lock = { roomId, lockUntil };
 
     await expirePastContracts();
     const currentContract = await Contract.findOne({
@@ -224,12 +261,15 @@ export const createContract = async (req, res, next) => {
       status: "active",
     });
     await updateRoomAvailability(roomId);
-    res.status(201).json({ data: contract });
+    res.status(201).json({ data: await findPopulatedContract(contract._id) });
   } catch (err) {
-    if (err.code === 11000) {
-      return res.status(409).json({ message: "Phòng đã có hợp đồng trùng thời gian" });
-    }
     next(err);
+  } finally {
+    if (lock) {
+      await releaseRoomLock(lock.roomId, lock.lockUntil).catch((error) =>
+        console.error("Không thể mở khóa phòng:", error.message)
+      );
+    }
   }
 };
 
@@ -288,7 +328,7 @@ export const updateContractRent = async (req, res, next) => {
       contractId: contract._id,
     });
 
-    res.json({ message: "Đã lên lịch sửa giá thuê", data: contract });
+    res.json({ message: "Đã lên lịch sửa giá thuê", data: await findPopulatedContract(contract._id) });
   } catch (err) {
     next(err);
   }
@@ -313,7 +353,7 @@ export const allowTenantEnd = async (req, res, next) => {
 
     contract.tenantEndAllowed = req.body.allowed;
     await contract.save();
-    res.json({ data: contract });
+    res.json({ data: await findPopulatedContract(contract._id) });
   } catch (err) {
     next(err);
   }
@@ -390,7 +430,7 @@ export const endContract = async (req, res, next) => {
 
     res.json({
       message: isTenant ? "Đã hủy hợp đồng" : "Đã kết thúc hợp đồng và lưu quyết toán tiền cọc",
-      data: contract,
+      data: await findPopulatedContract(contract._id),
       outstandingInvoices,
     });
   } catch (err) {

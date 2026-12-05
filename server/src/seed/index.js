@@ -298,6 +298,8 @@ const seedInvoices = async ({ tenant1, tenant2 }, { bA, rooms }, { c1, c2 }) => 
                 total: plan.contract.rent + electricFee + waterFee + bA.serviceFee,
                 status,
                 issuedAt: status === "draft" ? undefined : new Date(`${month}-28`),
+                // Hạn trả = ngày phát hành + 7 ngày
+                dueDate: status === "draft" ? undefined : new Date(new Date(`${month}-28`).getTime() + 7 * 24 * 60 * 60 * 1000),
                 paidAt: status === "paid" ? new Date(`${month}-30`) : undefined,
             });
         });
