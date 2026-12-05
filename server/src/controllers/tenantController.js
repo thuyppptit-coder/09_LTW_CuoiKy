@@ -3,11 +3,9 @@ import Contract from "../models/Contract.js";
 import Invoice from "../models/Invoice.js";
 import NonRenewalRequest from "../models/NonRenewalRequest.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import { expirePastContracts } from "./contractController.js";
 import { getNonRenewalPolicy } from "./nonRenewalController.js";
 
 export const getActiveContracts = asyncHandler(async (req, res) => {
-    await expirePastContracts();
     const contracts = await Contract.find({ tenantId: req.user._id, status: "active" })
         .populate({
             path: "roomId",
@@ -18,7 +16,6 @@ export const getActiveContracts = asyncHandler(async (req, res) => {
 });
 
 export const getOverview = asyncHandler(async (req, res) => {
-    await expirePastContracts();
     const ContractModel = mongoose.models.Contract;
     if (!ContractModel) {
         return res.json({ contracts: [], contract: null });
@@ -62,7 +59,7 @@ export const getOverview = asyncHandler(async (req, res) => {
         );
         const latestRequestMap = new Map();
         for (const reqDoc of nonRenewalDocs) {
-            const key = String(reqDoc.contractId);
+            const key = `${String(reqDoc.contractId)}::${new Date(reqDoc.contractEndDate).getTime()}`;
             if (!latestRequestMap.has(key)) {
                 latestRequestMap.set(key, reqDoc);
             }
@@ -70,11 +67,12 @@ export const getOverview = asyncHandler(async (req, res) => {
 
         contracts = docs.map((c) => {
             const unpaid = unpaidMap.get(String(c._id)) || { count: 0, total: 0 };
+            const reqKey = `${String(c._id)}::${new Date(c.endDate).getTime()}`;
             return {
                 ...c,
                 unpaidInvoicesCount: unpaid.count,
                 unpaidInvoicesTotal: unpaid.total,
-                nonRenewalRequest: latestRequestMap.get(String(c._id)) || null,
+                nonRenewalRequest: latestRequestMap.get(reqKey) || null,
             };
         });
     }

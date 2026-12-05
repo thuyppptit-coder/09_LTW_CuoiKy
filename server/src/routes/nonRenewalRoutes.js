@@ -4,7 +4,7 @@ import {
   createNonRenewalRequest,
   withdrawNonRenewalRequest,
   getMyNonRenewalRequests,
-  reviewNonRenewalRequest,
+  acknowledgeNonRenewalRequest,
 } from "../controllers/nonRenewalController.js";
 
 const router = express.Router();
@@ -14,7 +14,7 @@ router.post("/", protect, authorize("tenant"), createNonRenewalRequest);
 router.get("/mine", protect, authorize("tenant"), getMyNonRenewalRequests);
 router.patch("/:id/withdraw", protect, authorize("tenant"), withdrawNonRenewalRequest);
 
-// Owner minimal API (không UI)
-router.patch("/:id/review", protect, authorize("owner"), reviewNonRenewalRequest);
+// Owner minimal API (chỉ xác nhận đã nhận, không UI)
+router.patch("/:id/acknowledge", protect, authorize("owner"), acknowledgeNonRenewalRequest);
 
 export default router;
