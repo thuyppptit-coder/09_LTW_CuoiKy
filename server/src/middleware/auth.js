@@ -13,7 +13,7 @@ export const protect = asyncHandler(async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const user = await User.findById(decoded.id);
-    if (!user) throw new AppError("Tài khoản không còn tồn tại", 401);
+    if (!user || user.deletedAt) throw new AppError("Tài khoản không còn tồn tại", 401);
 
     req.user = user; // các middleware/controller phía sau dùng req.user
     next();
@@ -32,7 +32,8 @@ export const optionalAuth = asyncHandler(async (req, res, next) => {
     if (header.startsWith("Bearer ")) {
         try {
             const decoded = jwt.verify(header.split(" ")[1], process.env.JWT_SECRET);
-            req.user = await User.findById(decoded.id);
+            const user = await User.findById(decoded.id);
+            if (user && !user.deletedAt) req.user = user;
         } catch {
             // token sai: coi như khách
         }

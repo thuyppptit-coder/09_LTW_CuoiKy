@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
-import mongoose from "mongoose";
 import User from "../models/User.js";
+import Contract from "../models/Contract.js";
+import Invoice from "../models/Invoice.js";
+import RepairRequest from "../models/RepairRequest.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { isValidEmail, isValidPhone, normalizePhone } from "../utils/validators.js";
 
 // Payload chỉ chứa id và role, không có email hay mật khẩu
 const signToken = (user) =>
@@ -22,9 +26,38 @@ const toUserResponse = (user) => ({
 export const register = asyncHandler(async (req, res) => {
     const { name, email, password, phone } = req.body;
 
+    // Chỉ nhận chuỗi: chặn payload dạng object (NoSQL Injection) và báo lỗi rõ ràng thay vì lỗi ép kiểu
+    if (typeof name !== "string" || !name.trim()) {
+        throw new AppError("Vui lòng nhập họ tên", 400);
+    }
+    if (typeof email !== "string" || !email.trim()) {
+        throw new AppError("Vui lòng nhập email", 400);
+    }
+    if (!isValidEmail(email.trim())) {
+        throw new AppError("Email không đúng định dạng", 400);
+    }
+    if (typeof password !== "string" || password.length < 6) {
+        throw new AppError("Mật khẩu tối thiểu 6 ký tự", 400);
+    }
+
+    // SĐT không bắt buộc, nhưng đã nhập thì phải đúng định dạng
+    let normalizedPhone;
+    if (phone !== undefined && phone !== null && phone !== "") {
+        normalizedPhone = normalizePhone(phone);
+        if (!isValidPhone(normalizedPhone)) {
+            throw new AppError("Số điện thoại phải gồm 10 số, bắt đầu bằng 0 và không lặp cùng một số", 400);
+        }
+    }
+
     // Không nhận role từ client, tránh tự đăng ký làm chủ trọ.
     // Tài khoản chủ trọ tạo bằng seed.
-    const user = await User.create({ name, email, password, phone, role: "tenant" });
+    const user = await User.create({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        phone: normalizedPhone,
+        role: "tenant",
+    });
 
     res.status(201).json({ token: signToken(user), user: toUserResponse(user) });
 });
@@ -32,7 +65,8 @@ export const register = asyncHandler(async (req, res) => {
 // POST /api/auth/login  (công khai)
 export const login = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    if (!email || !password) {
+    // Bắt buộc là chuỗi để chặn NoSQL Injection kiểu { "$gt": "" }
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
         throw new AppError("Vui lòng nhập email và mật khẩu", 400);
     }
 
@@ -53,7 +87,7 @@ export const getMe = asyncHandler(async (req, res) => {
 // PATCH /api/auth/change-password  (cần đăng nhập)
 export const changePassword = asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword) {
         throw new AppError("Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới", 400);
     }
     if (newPassword.length < 6) {
@@ -75,8 +109,8 @@ export const changePassword = asyncHandler(async (req, res) => {
 
 // DELETE /api/auth/me  (cần đăng nhập)
 export const deleteMe = asyncHandler(async (req, res) => {
-    const { password } = req.body || {};
-    if (!password) {
+    const { password } = req.body;
+    if (typeof password !== "string" || !password) {
         throw new AppError("Vui lòng nhập mật khẩu để xác nhận xóa tài khoản", 400);
     }
 
@@ -91,11 +125,26 @@ export const deleteMe = asyncHandler(async (req, res) => {
         throw new AppError("Không thể tự xóa tài khoản chủ trọ", 403);
     }
 
-    const Contract = mongoose.models.Contract;
-    if (Contract && (await Contract.exists({ tenantId: user._id, status: "active" }))) {
+    if (await Contract.exists({ tenantId: user._id, status: "active" })) {
         throw new AppError("Không thể xóa tài khoản khi vẫn còn hợp đồng thuê đang hiệu lực", 409);
     }
+    if (await Invoice.exists({ tenantId: user._id, status: { $in: ["draft", "issued"] } })) {
+        throw new AppError("Không thể xóa tài khoản khi vẫn còn hóa đơn chưa thanh toán", 409);
+    }
 
-    await user.deleteOne();
+    const hasHistory =
+        (await Contract.exists({ tenantId: user._id })) ||
+        (await Invoice.exists({ tenantId: user._id })) ||
+        (await RepairRequest.exists({ tenantId: user._id }));
+
+    if (hasHistory) {
+        // Xóa mềm: giữ tên và SĐT cho lịch sử của chủ trọ, khóa đăng nhập và giải phóng email
+        user.deletedAt = new Date();
+        user.email = `deleted_${user._id}@deleted.invalid`;
+        user.password = randomUUID();
+        await user.save();
+    } else {
+        await user.deleteOne();
+    }
     res.json({ message: "Đã xóa tài khoản thành công" });
 });

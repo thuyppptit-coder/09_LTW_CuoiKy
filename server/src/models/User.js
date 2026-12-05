@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import { isValidEmail, isValidPhone, normalizePhone } from "../utils/validators.js";
 
 const userSchema = new mongoose.Schema(
     {
@@ -10,6 +11,7 @@ const userSchema = new mongoose.Schema(
             unique: true,
             lowercase: true,
             trim: true,
+            validate: { validator: isValidEmail, message: "Email không đúng định dạng" },
         },
         password: {
             type: String,
@@ -17,8 +19,18 @@ const userSchema = new mongoose.Schema(
             minlength: [6, "Mật khẩu tối thiểu 6 ký tự"],
             select: false, // mặc định không trả password khi truy vấn
         },
-        phone: { type: String, trim: true },
+        phone: {
+            type: String,
+            trim: true,
+            set: normalizePhone, // bỏ khoảng trắng trước khi kiểm tra
+            // Không bắt buộc, nhưng đã nhập thì phải đúng
+            validate: {
+                validator: (value) => !value || isValidPhone(value),
+                message: "Số điện thoại phải gồm 10 số, bắt đầu bằng 0 và không lặp cùng một số",
+            },
+        },
         role: { type: String, enum: ["owner", "tenant"], default: "tenant" },
+        deletedAt: { type: Date, default: null }, // tài khoản đã xóa mềm (còn lịch sử thuê)
     },
     { timestamps: true }
 );
