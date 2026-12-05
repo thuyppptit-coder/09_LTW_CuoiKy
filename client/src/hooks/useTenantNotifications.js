@@ -10,7 +10,7 @@ export default function useTenantNotifications(enabled, pathname) {
     const fetchNotifications = useCallback(async () => {
         if (!enabled) return;
         try {
-            const res = await api("/notifications?limit=20");
+            const res = await api("/notifications?limit=8&page=1");
             setNotifications(res.data ?? []);
             setUnreadCount(Number(res.unreadCount || 0));
         } catch {
@@ -21,9 +21,12 @@ export default function useTenantNotifications(enabled, pathname) {
     useEffect(() => {
         if (!enabled) return undefined;
         let cancelled = false;
+        let timerId = null;
+
         const load = async () => {
+            if (document.visibilityState === "hidden") return;
             try {
-                const res = await api("/notifications?limit=20");
+                const res = await api("/notifications?limit=8&page=1");
                 if (cancelled) return;
                 setNotifications(res.data ?? []);
                 setUnreadCount(Number(res.unreadCount || 0));
@@ -31,15 +34,35 @@ export default function useTenantNotifications(enabled, pathname) {
                 // Bỏ qua lỗi mạng tạm thời
             }
         };
-        load();
-        const timer = setInterval(load, POLL_MS);
+
+        const startPolling = () => {
+            if (timerId) clearInterval(timerId);
+            if (document.visibilityState === "visible") {
+                timerId = setInterval(load, POLL_MS);
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                load();
+                startPolling();
+            } else if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+        };
+
         const handleRefresh = () => load();
-        window.addEventListener("focus", handleRefresh);
+
+        load();
+        startPolling();
+        document.addEventListener("visibilitychange", handleVisibilityChange);
         window.addEventListener("tenant-notifications-refresh", handleRefresh);
+
         return () => {
             cancelled = true;
-            clearInterval(timer);
-            window.removeEventListener("focus", handleRefresh);
+            if (timerId) clearInterval(timerId);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("tenant-notifications-refresh", handleRefresh);
         };
     }, [enabled, pathname]);
@@ -51,6 +74,7 @@ export default function useTenantNotifications(enabled, pathname) {
                 prev.map((item) => (item._id === id ? { ...item, isRead: true } : item))
             );
             setUnreadCount((prev) => Math.max(prev - 1, 0));
+            window.dispatchEvent(new Event("tenant-notifications-refresh"));
         } catch {
             // Bỏ qua nếu lỗi
         }
@@ -61,6 +85,7 @@ export default function useTenantNotifications(enabled, pathname) {
             await api("/notifications/read-all", { method: "PATCH" });
             setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
             setUnreadCount(0);
+            window.dispatchEvent(new Event("tenant-notifications-refresh"));
         } catch {
             // Bỏ qua nếu lỗi
         }
