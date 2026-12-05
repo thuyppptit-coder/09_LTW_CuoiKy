@@ -74,7 +74,7 @@ const contractSlice = createSlice({
         state.tenantActiveItems = action.payload || [];
       })
       .addCase(createContract.fulfilled, (state, action) => {
-        state.items.unshift(action.payload);
+        if (action.payload) state.items.unshift(action.payload);
       })
       .addCase(updateContractRent.fulfilled, (state, action) => {
         const index = state.items.findIndex((item) => item._id === action.payload._id);

@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
+import { CalendarIcon } from "./Icons";
 import { formatDate } from "../utils/format";
 
 const toIso = (text) => {
+    if (!text) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
     if (!match) return null;
     const [, dayText, monthText, yearText] = match;
@@ -23,7 +26,7 @@ const mask = (raw) => {
     return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 };
 
-export default function DateInput({ id, value, onChange, className = "", "aria-invalid": ariaInvalid }) {
+export default function DateInput({ id, value, onChange, min, max, className = "", "aria-invalid": ariaInvalid }) {
     const [text, setText] = useState(formatDate(value));
     const nativeInputRef = useRef(null);
 
@@ -58,13 +61,16 @@ export default function DateInput({ id, value, onChange, className = "", "aria-i
                 type="button"
                 onClick={openCalendar}
                 aria-label="Mở lịch chọn ngày"
-                className="min-h-10 shrink-0 rounded border border-gray-300 px-3 text-sm dark:border-gray-600 dark:bg-gray-800"
+                className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-black/10 bg-white/80 px-3 text-sm font-medium text-ink transition-colors hover:bg-white dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:hover:bg-slate-900"
             >
-                Lịch
+                <CalendarIcon className="h-4 w-4 opacity-70" />
+                <span>Lịch</span>
             </button>
             <input
                 ref={nativeInputRef}
                 type="date"
+                min={min}
+                max={max}
                 value={toIso(value) || ""}
                 onChange={(event) => {
                     setText(formatDate(event.target.value));

@@ -10,6 +10,12 @@ import { notify } from "../services/notificationService.js";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_STATUSES = ["active", "expired", "ended"];
 const OPEN_INVOICE_STATUSES = ["draft", "issued"];
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const getTodayVnUtc = () => {
+  const vnNow = new Date(Date.now() + VN_OFFSET_MS);
+  return new Date(Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate()));
+};
 
 const checkContractOwner = async (contract, ownerId) => {
   const roomId = contract.roomId?._id ?? contract.roomId;
@@ -47,12 +53,11 @@ const addMonths = (date, months) => {
 };
 
 const updateRoomAvailability = async (roomId) => {
-  const today = new Date();
-  const startOfToday = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const startOfToday = getTodayVnUtc();
   const currentContract = await Contract.exists({
     roomId,
     status: "active",
-    startDate: { $lte: new Date() },
+    startDate: { $lte: startOfToday },
     endDate: { $gte: startOfToday },
   });
   if (currentContract) {
@@ -63,13 +68,12 @@ const updateRoomAvailability = async (roomId) => {
 };
 
 export const expirePastContracts = async () => {
-  const now = new Date();
-  const startOfToday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const startOfToday = getTodayVnUtc();
   const [expiredContracts, currentContracts] = await Promise.all([
     Contract.find({ status: "active", endDate: { $lt: startOfToday } }).select("roomId"),
     Contract.find({
       status: "active",
-      startDate: { $lte: now },
+      startDate: { $lte: startOfToday },
       endDate: { $gte: startOfToday },
     }).select("roomId"),
   ]);
@@ -162,9 +166,11 @@ export const createContract = async (req, res, next) => {
       return res.status(400).json({ message: "Ngày kết thúc phải sau ngày bắt đầu" });
     }
 
-    const today = new Date();
-    const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    const todayUtc = getTodayVnUtc();
     const latestStartDate = addMonths(todayUtc, 12);
+    if (startDate < todayUtc) {
+      return res.status(400).json({ message: "Ngày bắt đầu hợp đồng không được trong quá khứ" });
+    }
     if (startDate > latestStartDate) {
       return res.status(400).json({ message: "Ngày bắt đầu không được cách hôm nay quá 1 năm" });
     }
@@ -195,7 +201,7 @@ export const createContract = async (req, res, next) => {
     const currentContract = await Contract.findOne({
       roomId,
       status: "active",
-      startDate: { $lte: today },
+      startDate: { $lte: todayUtc },
       endDate: { $gte: todayUtc },
     });
     if (currentContract) {
@@ -235,6 +241,9 @@ export const createContract = async (req, res, next) => {
 
 export const updateContractRent = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Mã hợp đồng không hợp lệ" });
+    }
     const rent = Number(req.body.rent);
     if (!Number.isFinite(rent) || rent <= 0) {
       return res.status(400).json({ message: "Giá thuê mới phải lớn hơn 0" });

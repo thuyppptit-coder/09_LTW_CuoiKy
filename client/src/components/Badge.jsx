@@ -8,7 +8,7 @@ const colors = {
 };
 
 const Badge = ({ children, color = "gray" }) => (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${colors[color] ?? colors.gray}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-0.5 text-xs font-medium ${colors[color] ?? colors.gray}`}>
         {children}
     </span>
 );
