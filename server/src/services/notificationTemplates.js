@@ -112,6 +112,15 @@ export const NOTIFICATION_CONFIG = {
   },
 
   // === HỢP ĐỒNG ===
+  contract_created: {
+    category: "contract",
+    severity: "important",
+    defaultLink: "/tenant",
+    render: (d = {}) => ({
+      title: `Hợp đồng thuê phòng ${d.roomName || ""} đã được tạo`,
+      body: `Hiệu lực từ ${formatDateVn(d.startDate)} đến ${formatDateVn(d.endDate)} · Tiền thuê ${formatVnd(d.rent)}/tháng.`,
+    }),
+  },
   nonrenewal_acknowledged: {
     category: "contract",
     severity: "important",

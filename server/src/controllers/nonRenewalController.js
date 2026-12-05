@@ -113,6 +113,40 @@ export const getUnpaidInvoicesSummary = async (contractId, session = null) => {
   };
 };
 
+const parseStrictDate = (raw) => {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  let year;
+  let month;
+  let day;
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const vnMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else if (vnMatch) {
+    day = Number(vnMatch[1]);
+    month = Number(vnMatch[2]);
+    year = vnMatch[3].length === 2 ? 2000 + Number(vnMatch[3]) : Number(vnMatch[3]);
+  } else {
+    return null;
+  }
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+};
+
 // POST /api/non-renewal-requests (Tenant)
 export const createNonRenewalRequest = asyncHandler(async (req, res, next) => {
   const { contractId, reason = "", expectedMoveOutDate = null } = req.body || {};
@@ -126,10 +160,10 @@ export const createNonRenewalRequest = asyncHandler(async (req, res, next) => {
   }
 
   let parsedMoveOutDate = null;
-  if (expectedMoveOutDate) {
-    const candidate = new Date(expectedMoveOutDate);
-    if (Number.isNaN(candidate.getTime())) {
-      return next(new AppError("Ngày dự kiến chuyển đi không hợp lệ", 400));
+  if (expectedMoveOutDate !== null && expectedMoveOutDate !== undefined && String(expectedMoveOutDate).trim() !== "") {
+    const candidate = parseStrictDate(String(expectedMoveOutDate));
+    if (!candidate) {
+      return next(new AppError("Ngày dự kiến chuyển đi không hợp lệ (định dạng dd/mm/yyyy)", 400));
     }
     parsedMoveOutDate = candidate;
   }
@@ -163,13 +197,18 @@ export const createNonRenewalRequest = asyncHandler(async (req, res, next) => {
     return next(new AppError(`${prefix} Bạn có thể gửi từ ${rangeText}.`, 400));
   }
 
-  if (parsedMoveOutDate && getVnDayIndex(parsedMoveOutDate) > getVnDayIndex(contract.endDate)) {
-    return next(
-      new AppError(
-        `Ngày dự kiến chuyển đi không được sau ngày kết thúc hợp đồng (${formatVnDate(contract.endDate)}).`,
-        400
-      )
-    );
+  if (parsedMoveOutDate) {
+    if (getVnDayIndex(parsedMoveOutDate) < getVnDayIndex(now)) {
+      return next(new AppError("Ngày dự kiến chuyển đi không được trước hôm nay.", 400));
+    }
+    if (getVnDayIndex(parsedMoveOutDate) > getVnDayIndex(contract.endDate)) {
+      return next(
+        new AppError(
+          `Ngày dự kiến chuyển đi không được sau ngày kết thúc hợp đồng (${formatVnDate(contract.endDate)}).`,
+          400
+        )
+      );
+    }
   }
 
   const existingActiveRequest = await NonRenewalRequest.findOne({
@@ -318,10 +357,24 @@ export const withdrawNonRenewalRequest = asyncHandler(async (req, res, next) => 
 
 // GET /api/non-renewal-requests/mine (Tenant)
 export const getMyNonRenewalRequests = asyncHandler(async (req, res, next) => {
-  const filter = { tenantId: req.user._id };
+  // Hết hợp đồng -> chỉ trả yêu cầu thuộc các hợp đồng đang hiệu lực (active)
+  const activeContractIds = await Contract.find({
+    tenantId: req.user._id,
+    status: "active",
+  }).distinct("_id");
+
+  if (activeContractIds.length === 0) {
+    return res.json({ data: [], policy: getNonRenewalPolicy() });
+  }
+
+  const filter = { tenantId: req.user._id, contractId: { $in: activeContractIds } };
   if (req.query.contractId) {
     if (!mongoose.Types.ObjectId.isValid(req.query.contractId)) {
       return next(new AppError("contractId không hợp lệ", 400));
+    }
+    const isActiveMatch = activeContractIds.some((id) => String(id) === String(req.query.contractId));
+    if (!isActiveMatch) {
+      return res.json({ data: [], policy: getNonRenewalPolicy() });
     }
     filter.contractId = req.query.contractId;
   }

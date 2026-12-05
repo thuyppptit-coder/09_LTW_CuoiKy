@@ -11,18 +11,39 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
-    const { Invoice } = mongoose.models;
+    const { Invoice, Contract } = mongoose.models;
+    const emptySummary = { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
     if (!Invoice) {
-        const summary = { unpaidCount: 0, unpaidTotal: 0, paidCount: 0, totalCount: 0 };
-        return res.json({ invoices: [], page, totalPages: 0, total: 0, months: [], selectedMonth: "", summary });
+        return res.json({
+            invoices: [],
+            page,
+            totalPages: 0,
+            total: 0,
+            months: [],
+            selectedMonth: "",
+            summary: emptySummary,
+            hasPastInvoices: false,
+        });
     }
 
-    // BR-09: Chỉ lấy hóa đơn của chính người thuê hiện tại, ẩn draft.
-    // Không lọc theo hợp đồng "active": hóa đơn tháng cuối của hợp đồng đã kết thúc/hết hạn vẫn phải xem được.
-    const baseFilter = {
+    // BR-09 + T25: Chỉ lấy hóa đơn của chính người thuê hiện tại (chặn tuyệt đối người khác 403), ẩn draft.
+    // Giữ lại hóa đơn của hợp đồng đã kết thúc để người thuê đối chiếu lịch sử; hỗ trợ lọc ?scope=active|past|all.
+    const activeContractIds = Contract
+        ? await Contract.find({ tenantId: req.user._id, status: "active" }).distinct("_id")
+        : [];
+
+    const allOwnFilter = {
         tenantId: req.user._id,
         status: { $in: VISIBLE_STATUSES },
     };
+
+    const scope = ["active", "past", "all"].includes(req.query.scope) ? req.query.scope : "all";
+    const baseFilter = { ...allOwnFilter };
+    if (scope === "active") {
+        baseFilter.contractId = { $in: activeContractIds };
+    } else if (scope === "past") {
+        baseFilter.contractId = { $nin: activeContractIds };
+    }
 
     const rawMonths = await Invoice.distinct("month", baseFilter);
     const months = rawMonths.sort((a, b) => b.localeCompare(a));
@@ -52,15 +73,20 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
         .skip((page - 1) * limit)
         .limit(limit);
     if (mongoose.models.Room) query.populate("roomId", "name");
+    if (mongoose.models.Contract) query.populate("contractId", "status startDate endDate");
 
-    const [invoices, total, statusRows] = await Promise.all([
+    const [invoices, total, statusRows, pastCount] = await Promise.all([
         query,
         Invoice.countDocuments(filter),
-        // Thống kê trên TOÀN BỘ hóa đơn của người thuê, không phụ thuộc phân trang và bộ lọc
+        // Thống kê trên TOÀN BỘ hóa đơn của người thuê theo scope hiện tại
         Invoice.aggregate([
             { $match: baseFilter },
             { $group: { _id: "$status", count: { $sum: 1 }, total: { $sum: "$total" } } },
         ]),
+        Invoice.countDocuments({
+            ...allOwnFilter,
+            contractId: { $nin: activeContractIds },
+        }),
     ]);
 
     const byStatus = Object.fromEntries(statusRows.map((row) => [row._id, row]));
@@ -79,6 +105,7 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
         months,
         selectedMonth,
         summary,
+        hasPastInvoices: pastCount > 0,
     });
 });
 
@@ -96,7 +123,7 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
 
     if (req.user.role === "tenant") {
-        // Hóa đơn phòng khác -> 403 (kiểm tra ở API, không chỉ ẩn trên giao diện)
+        // Hóa đơn phòng khác / người thuê khác -> 403 (kiểm tra ở API, không chỉ ẩn trên giao diện)
         if (invoice.tenantId?.toString() !== req.user._id.toString()) {
             throw new AppError("Bạn không có quyền xem hóa đơn này", 403);
         }

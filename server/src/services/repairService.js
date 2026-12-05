@@ -42,6 +42,7 @@ export const changeRepairStatus = async (repairId, nextStatus, { reason = "" } =
       },
       link: "/tenant/repairs",
       dedupeKey: `${notifType}:${repair._id}:${nextStatus}`,
+      contractId: repair.contractId || null,
     });
   }
 

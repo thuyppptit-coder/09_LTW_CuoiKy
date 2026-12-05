@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Contract from "../models/Contract.js";
 import Notification from "../models/Notification.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -11,9 +12,54 @@ import { NOTIFICATION_CONFIG } from "../services/notificationTemplates.js";
 
 const VALID_CATEGORIES = ["invoice", "repair", "contract", "system"];
 
+// Với Người thuê: hết hợp đồng -> ẩn toàn bộ thông báo cũ, chỉ hiện thông báo của kỳ hợp đồng active hiện tại
+const buildScopedNotificationFilter = async (user) => {
+  const base = { recipientId: user._id };
+  if (user.role !== "tenant") return base;
+
+  const activeContracts = await Contract.find({
+    tenantId: user._id,
+    status: "active",
+  })
+    .select("_id createdAt")
+    .lean();
+
+  if (activeContracts.length === 0) return null;
+
+  const activeIds = activeContracts.map((c) => c._id);
+  const earliestActiveAt = activeContracts.reduce(
+    (min, c) => (c.createdAt && c.createdAt < min ? c.createdAt : min),
+    activeContracts[0].createdAt || new Date(0)
+  );
+
+  return {
+    recipientId: user._id,
+    $or: [
+      { contractId: { $in: activeIds } },
+      { contractId: null, createdAt: { $gte: earliestActiveAt } },
+    ],
+  };
+};
+
 // GET /api/notifications?category=&unread=&page=&limit=
 export const getNotifications = asyncHandler(async (req, res, next) => {
-  const filter = { recipientId: req.user._id };
+  const scopedBase = await buildScopedNotificationFilter(req.user);
+  const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 15, 1), 50);
+
+  if (!scopedBase) {
+    return res.json({
+      data: [],
+      page,
+      limit,
+      total: 0,
+      totalPages: 1,
+      hasMore: false,
+      unreadCount: 0,
+    });
+  }
+
+  const filter = { ...scopedBase };
 
   if (req.query.category) {
     if (!VALID_CATEGORIES.includes(req.query.category)) {
@@ -26,8 +72,6 @@ export const getNotifications = asyncHandler(async (req, res, next) => {
     filter.isRead = false;
   }
 
-  const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 15, 1), 50);
   const skip = (page - 1) * limit;
 
   const [docs, total, unreadCount] = await Promise.all([
@@ -37,7 +81,7 @@ export const getNotifications = asyncHandler(async (req, res, next) => {
       .limit(limit)
       .lean(),
     Notification.countDocuments(filter),
-    Notification.countDocuments({ recipientId: req.user._id, isRead: false }),
+    Notification.countDocuments({ ...scopedBase, isRead: false }),
   ]);
 
   const totalPages = Math.max(Math.ceil(total / limit), 1);
@@ -55,8 +99,12 @@ export const getNotifications = asyncHandler(async (req, res, next) => {
 
 // GET /api/notifications/unread-count
 export const getUnreadCount = asyncHandler(async (req, res) => {
+  const scopedBase = await buildScopedNotificationFilter(req.user);
+  if (!scopedBase) {
+    return res.json({ unreadCount: 0 });
+  }
   const unreadCount = await Notification.countDocuments({
-    recipientId: req.user._id,
+    ...scopedBase,
     isRead: false,
   });
   res.json({ unreadCount });
@@ -79,7 +127,7 @@ export const markNotificationRead = asyncHandler(async (req, res, next) => {
         expiresAt: computeReadExpiry(now),
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!doc) {

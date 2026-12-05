@@ -261,6 +261,20 @@ export const createContract = async (req, res, next) => {
       status: "active",
     });
     await updateRoomAvailability(roomId);
+    await notify({
+      recipientId: tenantId,
+      type: "contract_created",
+      data: {
+        contractId: contract._id,
+        roomName: room.name,
+        startDate,
+        endDate,
+        rent: contract.rent,
+      },
+      link: "/tenant",
+      dedupeKey: `contract_created:${contract._id}`,
+      contractId: contract._id,
+    });
     res.status(201).json({ data: await findPopulatedContract(contract._id) });
   } catch (err) {
     next(err);
