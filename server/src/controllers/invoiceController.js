@@ -7,6 +7,7 @@ import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { calcInvoice } from "../utils/calcInvoice.js";
 import { getEffectiveRent } from "../utils/getEffectiveRent.js";
+import { notify } from "../services/notificationService.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DEFAULT_DUE_DAYS = 7; // MỚI: mặc định hạn trả = ngày phát hành + 7 ngày
@@ -220,6 +221,23 @@ export const issueInvoice = asyncHandler(async (req, res) => {
     invoice.issuedAt = issuedAt;
     invoice.dueDate = dueDate ?? savedDueDate ?? defaultDueDate;
     await invoice.save();
+
+    const room = await Room.findById(invoice.roomId).select("name");
+    await notify({
+        recipientId: invoice.tenantId,
+        type: "invoice_issued",
+        data: {
+            invoiceId: invoice._id,
+            month: invoice.month,
+            total: invoice.total,
+            dueDate: invoice.dueDate,
+            roomName: room?.name || "",
+        },
+        link: "/tenant/invoices?status=issued",
+        dedupeKey: `invoice_issued:${invoice._id}`,
+        contractId: invoice.contractId,
+    });
+
     res.json({ invoice });
 });
 
@@ -238,5 +256,21 @@ export const payInvoice = asyncHandler(async (req, res) => {
     invoice.status = "paid";
     invoice.paidAt = new Date();
     await invoice.save();
+
+    const room = await Room.findById(invoice.roomId).select("name");
+    await notify({
+        recipientId: invoice.tenantId,
+        type: "invoice_paid",
+        data: {
+            invoiceId: invoice._id,
+            month: invoice.month,
+            total: invoice.total,
+            roomName: room?.name || "",
+        },
+        link: `/tenant/invoices/${invoice._id}`,
+        dedupeKey: `invoice_paid:${invoice._id}`,
+        contractId: invoice.contractId,
+    });
+
     res.json({ invoice });
 });

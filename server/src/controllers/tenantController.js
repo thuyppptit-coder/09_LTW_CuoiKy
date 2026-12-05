@@ -25,7 +25,13 @@ export const getOverview = asyncHandler(async (req, res) => {
     if (mongoose.models.Room) {
         query.populate(
             mongoose.models.Building
-                ? { path: "roomId", populate: { path: "buildingId" } }
+                ? {
+                      path: "roomId",
+                      populate: {
+                          path: "buildingId",
+                          populate: { path: "ownerId", select: "name phone email" },
+                      },
+                  }
                 : { path: "roomId" }
         );
     }

@@ -5,6 +5,7 @@ import Invoice from "../models/Invoice.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 import RepairRequest from "../models/RepairRequest.js";
+import { notify } from "../services/notificationService.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_STATUSES = ["active", "expired", "ended"];
@@ -258,10 +259,27 @@ export const updateContractRent = async (req, res, next) => {
     }
 
     const now = new Date();
+    const oldRent = contract.rent;
     const nextMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1));
     contract.nextRent = rent;
     contract.nextRentFrom = `${nextMonth.getUTCFullYear()}-${String(nextMonth.getUTCMonth() + 1).padStart(2, "0")}`;
     await contract.save();
+
+    const room = await Room.findById(contract.roomId?._id ?? contract.roomId).select("name");
+    await notify({
+      recipientId: contract.tenantId,
+      type: "contract_terms_changed",
+      data: {
+        contractId: contract._id,
+        roomName: room?.name || "",
+        oldRent,
+        newRent: rent,
+        effectiveFrom: contract.nextRentFrom,
+      },
+      link: "/tenant",
+      contractId: contract._id,
+    });
+
     res.json({ message: "Đã lên lịch sửa giá thuê", data: contract });
   } catch (err) {
     next(err);

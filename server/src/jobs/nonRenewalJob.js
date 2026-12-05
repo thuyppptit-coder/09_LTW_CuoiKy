@@ -2,10 +2,11 @@ import mongoose from "mongoose";
 import cron from "node-cron";
 import Building from "../models/Building.js";
 import Contract from "../models/Contract.js";
+import Invoice from "../models/Invoice.js";
 import NonRenewalRequest from "../models/NonRenewalRequest.js";
-import Notification from "../models/Notification.js";
 import Room from "../models/Room.js";
 import {
+  addDaysToDate,
   addMonthsToDate,
   formatVnDate,
   formatVnd,
@@ -14,6 +15,9 @@ import {
   getUnpaidInvoicesSummary,
   getVnDayIndex,
 } from "../controllers/nonRenewalController.js";
+import { notify } from "../services/notificationService.js";
+
+const EXPIRING_MILESTONES = [60, 30, 7];
 
 const executeWithOptionalTransaction = async (work) => {
   const session = await mongoose.startSession();
@@ -24,7 +28,6 @@ const executeWithOptionalTransaction = async (work) => {
     });
     return result;
   } catch (err) {
-    // Fallback an toàn nếu chạy trên MongoDB standalone không bật replica set
     if (err?.code === 20 || /Transaction numbers are only allowed/i.test(err?.message || "")) {
       return await work(null);
     }
@@ -86,33 +89,31 @@ const autoAcknowledgePendingRequests = async (now) => {
       const room = await roomQuery;
       const roomName = room?.name || "";
 
-      // Tạo thông báo cho cả NGƯỜI THUÊ và CHỦ TRỌ
-      await Notification.create(
-        [
-          {
-            recipientId: reqDoc.tenantId,
-            type: "non_renewal_auto_acknowledged",
-            contractId: reqDoc.contractId,
-            requestId: reqDoc._id,
-            message: `Yêu cầu không gia hạn phòng ${roomName} đã được hệ thống tự động xác nhận. Hợp đồng vẫn hiệu lực đến hết ngày ${formatVnDate(contract.endDate)}.`,
-            metadata: { roomName, unpaidInvoicesCount: 0, unpaidInvoicesTotal: 0, tenantName: "" },
-          },
-          {
-            recipientId: reqDoc.ownerId,
-            type: "non_renewal_auto_acknowledged",
-            contractId: reqDoc.contractId,
-            requestId: reqDoc._id,
-            message: `Yêu cầu không gia hạn phòng ${roomName} đã được hệ thống tự động xác nhận do tới ngưỡng trước hạn ${autoAckDays} ngày.`,
-            metadata: {
-              roomName,
-              unpaidInvoicesCount: reqDoc.unpaidInvoicesCountAtRequest || 0,
-              unpaidInvoicesTotal: reqDoc.unpaidInvoicesTotalAtRequest || 0,
-              tenantName: "",
-            },
-          },
-        ],
-        session ? { session } : {}
-      );
+      await notify({
+        recipientId: reqDoc.tenantId,
+        type: "nonrenewal_acknowledged",
+        data: { roomName, endDate: contract.endDate, autoAcknowledged: true },
+        link: "/tenant",
+        dedupeKey: `nonrenewal_acknowledged:${reqDoc._id}`,
+        contractId: reqDoc.contractId,
+        requestId: reqDoc._id,
+        session,
+      });
+
+      await notify({
+        recipientId: reqDoc.ownerId,
+        type: "non_renewal_auto_acknowledged",
+        data: {
+          roomName,
+          autoAckDays,
+          unpaidInvoicesCount: reqDoc.unpaidInvoicesCountAtRequest || 0,
+          unpaidInvoicesTotal: reqDoc.unpaidInvoicesTotalAtRequest || 0,
+        },
+        dedupeKey: `owner_non_renewal_auto_ack:${reqDoc._id}`,
+        contractId: reqDoc.contractId,
+        requestId: reqDoc._id,
+        session,
+      });
 
       return true;
     });
@@ -123,12 +124,11 @@ const autoAcknowledgePendingRequests = async (now) => {
   return autoAcknowledgedCount;
 };
 
-// Việc 2 & 3: Xử lý hợp đồng đã qua ngày endDate theo giờ Asia/Ho_Chi_Minh (mỗi hợp đồng 1 transaction)
+// Việc 2 & 3: Xử lý hợp đồng đã qua ngày endDate theo giờ Asia/Ho_Chi_Minh
 const processPastEndDateContracts = async (now) => {
   const { renewalPeriodMonths } = getNonRenewalPolicy();
   const todayVnDay = getVnDayIndex(now);
 
-  // Lọc ứng viên đang active (kiểm tra chính xác ranh giới nửa đêm Asia/Ho_Chi_Minh trong vòng lặp)
   const activeContracts = await Contract.find({ status: "active" }).select(
     "_id roomId tenantId startDate endDate endedAt renewalCount"
   );
@@ -140,7 +140,6 @@ const processPastEndDateContracts = async (now) => {
 
   for (const candidate of activeContracts) {
     if (!candidate.endDate) continue;
-    // Hợp đồng hiệu lực đến HẾT ngày endDate (chỉ xử lý khi todayVnDay > endDateVnDay)
     if (todayVnDay <= getVnDayIndex(candidate.endDate)) continue;
 
     const outcome = await executeWithOptionalTransaction(async (session) => {
@@ -156,7 +155,6 @@ const processPastEndDateContracts = async (now) => {
       const room = await roomQuery;
       const roomName = room?.name || "";
 
-      // Kiểm tra xem kỳ hiện tại có yêu cầu không gia hạn đã được xác nhận không
       const ackReqQuery = NonRenewalRequest.findOne({
         contractId: contract._id,
         contractEndDate: contract.endDate,
@@ -166,7 +164,6 @@ const processPastEndDateContracts = async (now) => {
       const ackRequest = await ackReqQuery;
 
       if (ackRequest) {
-        // VIỆC 2: Có yêu cầu acknowledged → chuyển expired, phòng về available, tính hasOutstandingDebt
         const unpaidSummary = await getUnpaidInvoicesSummary(contract._id, session);
         const hasDebt = unpaidSummary.count > 0;
 
@@ -219,50 +216,46 @@ const processPastEndDateContracts = async (now) => {
           roomReleased = roomRes.modifiedCount === 1;
         }
 
-        const notificationsToCreate = [
-          {
-            recipientId: contract.tenantId,
-            type: "contract_expired",
-            contractId: contract._id,
-            requestId: ackRequest._id,
-            message: hasDebt
-              ? `Hợp đồng phòng ${roomName} đã hết hạn. Bạn còn ${unpaidSummary.count} hóa đơn chưa thanh toán (tổng ${formatVnd(unpaidSummary.total)}), vui lòng đối soát khi trả phòng.`
-              : `Hợp đồng phòng ${roomName} đã hết hạn theo yêu cầu không gia hạn của bạn.`,
-            metadata: {
-              roomName,
-              unpaidInvoicesCount: unpaidSummary.count,
-              unpaidInvoicesTotal: unpaidSummary.total,
-              tenantName: "",
-            },
+        await notify({
+          recipientId: contract.tenantId,
+          type: "contract_expired",
+          data: {
+            roomName,
+            unpaidInvoicesCount: unpaidSummary.count,
+            unpaidInvoicesTotal: unpaidSummary.total,
           },
-        ];
+          link: "/tenant",
+          dedupeKey: `contract_expired:${contract._id}:${contract.endDate.toISOString().slice(0, 10)}`,
+          contractId: contract._id,
+          requestId: ackRequest._id,
+          session,
+        });
 
         if (hasDebt && room?.buildingId) {
           const buildingQuery = Building.findById(room.buildingId).select("ownerId");
           if (session) buildingQuery.session(session);
           const building = await buildingQuery;
           if (building?.ownerId) {
-            notificationsToCreate.push({
+            await notify({
               recipientId: building.ownerId,
               type: "contract_expired_with_debt",
-              contractId: contract._id,
-              requestId: ackRequest._id,
-              message: `Hợp đồng phòng ${roomName} đã hết hạn và còn nợ ${unpaidSummary.count} hóa đơn (tổng ${formatVnd(unpaidSummary.total)}) cần đối soát lúc trả phòng.`,
-              metadata: {
+              data: {
                 roomName,
                 unpaidInvoicesCount: unpaidSummary.count,
                 unpaidInvoicesTotal: unpaidSummary.total,
-                tenantName: "",
               },
+              dedupeKey: `owner_contract_expired_debt:${contract._id}`,
+              contractId: contract._id,
+              requestId: ackRequest._id,
+              session,
             });
           }
         }
 
-        await Notification.create(notificationsToCreate, session ? { session } : {});
         return { kind: "expired", hasDebt, roomReleased };
       }
 
-      // VIỆC 3: Không có yêu cầu hợp lệ → TỰ GIA HẠN thêm RENEWAL_PERIOD_MONTHS tháng (idempotent theo endDate cũ)
+      // VIỆC 3: Tự gia hạn hợp đồng
       const previousEndDate = contract.endDate;
       const newEndDate = addMonthsToDate(previousEndDate, renewalPeriodMonths);
 
@@ -288,19 +281,19 @@ const processPastEndDateContracts = async (now) => {
 
       if (renewRes.modifiedCount !== 1) return null;
 
-      await Notification.create(
-        [
-          {
-            recipientId: contract.tenantId,
-            type: "contract_auto_renewed",
-            contractId: contract._id,
-            requestId: null,
-            message: `Hợp đồng phòng ${roomName} đã được tự động gia hạn thêm ${renewalPeriodMonths} tháng đến ngày ${formatVnDate(newEndDate)} với giá thuê và tiền cọc không đổi.`,
-            metadata: { roomName, unpaidInvoicesCount: 0, unpaidInvoicesTotal: 0, tenantName: "" },
-          },
-        ],
-        session ? { session } : {}
-      );
+      await notify({
+        recipientId: contract.tenantId,
+        type: "contract_renewed",
+        data: {
+          roomName,
+          renewalPeriodMonths,
+          newEndDate,
+        },
+        link: "/tenant",
+        dedupeKey: `contract_renewed:${contract._id}:${newEndDate.toISOString().slice(0, 10)}`,
+        contractId: contract._id,
+        session,
+      });
 
       return { kind: "auto_renewed" };
     });
@@ -317,10 +310,110 @@ const processPastEndDateContracts = async (now) => {
   return { expiredCount, debtMarkedCount, roomsReleasedCount, autoRenewedCount };
 };
 
+// Việc 4: Nhắc hóa đơn sắp đến hạn (còn 3 ngày) & quá hạn (tối đa mỗi 3 ngày 1 lần)
+const runInvoiceNotificationReminders = async (now) => {
+  const issuedInvoices = await Invoice.find({
+    status: "issued",
+    dueDate: { $ne: null },
+  }).select("_id tenantId contractId roomId month total dueDate");
+
+  let invoiceDueSoonCount = 0;
+  let invoiceOverdueCount = 0;
+
+  for (const inv of issuedInvoices) {
+    const daysLeft = getRemainingDaysVn(inv.dueDate, now);
+    if (daysLeft === 3) {
+      const created = await notify({
+        recipientId: inv.tenantId,
+        type: "invoice_due_soon",
+        data: {
+          invoiceId: inv._id,
+          month: inv.month,
+          total: inv.total,
+          dueDate: inv.dueDate,
+          daysLeft: 3,
+        },
+        link: "/tenant/invoices?status=issued",
+        dedupeKey: `invoice_due_soon:${inv._id}:3d`,
+        contractId: inv.contractId,
+      });
+      if (created) invoiceDueSoonCount += 1;
+    } else if (daysLeft < 0) {
+      const overdueDays = Math.abs(daysLeft);
+      // Nhắc lại tối đa mỗi 3 ngày 1 lần (ngày 1-3 -> bucket 0, ngày 4-6 -> bucket 1, ...)
+      const bucket = Math.floor((overdueDays - 1) / 3);
+      const created = await notify({
+        recipientId: inv.tenantId,
+        type: "invoice_overdue",
+        data: {
+          invoiceId: inv._id,
+          month: inv.month,
+          total: inv.total,
+          dueDate: inv.dueDate,
+          overdueDays,
+        },
+        link: "/tenant/invoices?status=issued",
+        dedupeKey: `invoice_overdue:${inv._id}:b${bucket}`,
+        contractId: inv.contractId,
+      });
+      if (created) invoiceOverdueCount += 1;
+    }
+  }
+
+  return { invoiceDueSoonCount, invoiceOverdueCount };
+};
+
+// Việc 5: Nhắc hợp đồng sắp hết hạn tại mốc 60, 30, 7 ngày (idempotent theo hợp đồng + mốc)
+const runContractExpiringReminders = async (now) => {
+  const { noticeDaysMin, noticeDaysMax } = getNonRenewalPolicy();
+  const activeContracts = await Contract.find({
+    status: "active",
+    endDate: { $ne: null },
+  })
+    .populate("roomId", "name")
+    .select("_id tenantId roomId endDate");
+
+  let contractExpiringCount = 0;
+
+  for (const contract of activeContracts) {
+    const daysLeft = getRemainingDaysVn(contract.endDate, now);
+    if (!EXPIRING_MILESTONES.includes(daysLeft)) continue;
+
+    const endKey = contract.endDate.toISOString().slice(0, 10);
+    const windowStart = formatVnDate(addDaysToDate(contract.endDate, -noticeDaysMax));
+    const windowEnd = formatVnDate(addDaysToDate(contract.endDate, -noticeDaysMin));
+
+    const created = await notify({
+      recipientId: contract.tenantId,
+      type: "contract_expiring",
+      data: {
+        contractId: contract._id,
+        roomName: contract.roomId?.name || "",
+        endDate: contract.endDate,
+        daysLeft,
+        noticeWindow: `từ ${windowStart} đến ${windowEnd}`,
+      },
+      link: "/tenant",
+      dedupeKey: `contract_expiring:${contract._id}:${endKey}:${daysLeft}d`,
+      contractId: contract._id,
+    });
+    if (created) contractExpiringCount += 1;
+  }
+
+  return { contractExpiringCount };
+};
+
 export const runNonRenewalDailyJob = async (now = new Date()) => {
   const autoAcknowledgedCount = await autoAcknowledgePendingRequests(now);
   const contractStats = await processPastEndDateContracts(now);
-  const summary = { autoAcknowledgedCount, ...contractStats };
+  const invoiceStats = await runInvoiceNotificationReminders(now);
+  const expiringStats = await runContractExpiringReminders(now);
+  const summary = {
+    autoAcknowledgedCount,
+    ...contractStats,
+    ...invoiceStats,
+    ...expiringStats,
+  };
   console.log("[NonRenewalCron] Summary:", summary);
   return summary;
 };

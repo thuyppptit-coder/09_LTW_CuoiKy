@@ -3,10 +3,10 @@ import Building from "../models/Building.js";
 import Contract from "../models/Contract.js";
 import Invoice from "../models/Invoice.js";
 import NonRenewalRequest from "../models/NonRenewalRequest.js";
-import Notification from "../models/Notification.js";
 import Room from "../models/Room.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { notify } from "../services/notificationService.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000; // Asia/Ho_Chi_Minh (UTC+7, không có DST)
@@ -230,23 +230,18 @@ export const createNonRenewalRequest = asyncHandler(async (req, res, next) => {
   }
 
   const tenantName = req.user.name || req.user.email || "Người thuê";
-  const debtNote =
-    unpaidSummary.count > 0
-      ? ` Còn ${unpaidSummary.count} hóa đơn chưa thanh toán, tổng ${formatVnd(unpaidSummary.total)}.`
-      : " Không có hóa đơn chưa thanh toán.";
 
-  await Notification.create({
+  await notify({
     recipientId: building.ownerId,
     type: "non_renewal_requested",
-    contractId: contract._id,
-    requestId: requestDoc._id,
-    message: `${tenantName} (phòng ${room.name}) không gia hạn.${debtNote}`,
-    metadata: {
+    data: {
       unpaidInvoicesCount: unpaidSummary.count,
       unpaidInvoicesTotal: unpaidSummary.total,
       roomName: room.name,
       tenantName,
     },
+    contractId: contract._id,
+    requestId: requestDoc._id,
   });
 
   res.status(201).json({
@@ -304,23 +299,18 @@ export const withdrawNonRenewalRequest = asyncHandler(async (req, res, next) => 
     getUnpaidInvoicesSummary(requestDoc.contractId),
   ]);
   const tenantName = req.user.name || req.user.email || "Người thuê";
-  const debtNote =
-    unpaidSummary.count > 0
-      ? ` Còn ${unpaidSummary.count} hóa đơn chưa thanh toán, tổng ${formatVnd(unpaidSummary.total)}.`
-      : "";
 
-  await Notification.create({
+  await notify({
     recipientId: requestDoc.ownerId,
     type: "non_renewal_withdrawn",
-    contractId: requestDoc.contractId,
-    requestId: requestDoc._id,
-    message: `${tenantName} (phòng ${room?.name || ""}) đã rút lại yêu cầu không gia hạn.${debtNote}`.trim(),
-    metadata: {
+    data: {
       unpaidInvoicesCount: unpaidSummary.count,
       unpaidInvoicesTotal: unpaidSummary.total,
       roomName: room?.name || "",
       tenantName,
     },
+    contractId: requestDoc.contractId,
+    requestId: requestDoc._id,
   });
 
   res.json({ data: requestDoc });
@@ -392,67 +382,20 @@ export const acknowledgeNonRenewalRequest = asyncHandler(async (req, res, next) 
   const room = await Room.findById(requestDoc.roomId).select("name");
 
   // Thông báo cho NGƯỜI THUÊ khi chủ trọ xác nhận đã nhận
-  await Notification.create({
+  await notify({
     recipientId: requestDoc.tenantId,
-    type: "non_renewal_acknowledged",
+    type: "nonrenewal_acknowledged",
+    data: {
+      roomName: room?.name || "",
+      endDate: contract.endDate,
+      autoAcknowledged: false,
+    },
+    link: "/tenant",
+    dedupeKey: `nonrenewal_acknowledged:${requestDoc._id}`,
     contractId: requestDoc.contractId,
     requestId: requestDoc._id,
-    message: `Chủ trọ đã xác nhận yêu cầu không gia hạn phòng ${room?.name || ""}. Hợp đồng vẫn hiệu lực đến hết ngày ${formatVnDate(contract.endDate)}.`,
-    metadata: {
-      unpaidInvoicesCount: 0,
-      unpaidInvoicesTotal: 0,
-      roomName: room?.name || "",
-      tenantName: "",
-    },
   });
 
   // Không đổi trạng thái phòng hay hợp đồng khi xác nhận; chỉ đổi khi hết hạn.
   res.json({ data: requestDoc });
-});
-
-// GET /api/notifications (Tenant & Owner — chỉ lấy thông báo của chính mình)
-export const getMyNotifications = asyncHandler(async (req, res) => {
-  const filter = { recipientId: req.user._id };
-  if (req.query.unreadOnly === "true") {
-    filter.isRead = false;
-  }
-
-  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
-  const [notifications, unreadCount] = await Promise.all([
-    Notification.find(filter)
-      .populate("contractId", "startDate endDate status hasOutstandingDebt renewalCount")
-      .sort({ createdAt: -1 })
-      .limit(limit),
-    Notification.countDocuments({ recipientId: req.user._id, isRead: false }),
-  ]);
-
-  res.json({ data: notifications, unreadCount });
-});
-
-// PATCH /api/notifications/:id/read (Tenant & Owner)
-export const markNotificationRead = asyncHandler(async (req, res, next) => {
-  const { id } = req.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return next(new AppError("ID thông báo không hợp lệ", 400));
-  }
-
-  const notification = await Notification.findOneAndUpdate(
-    { _id: id, recipientId: req.user._id },
-    { $set: { isRead: true } },
-    { new: true }
-  );
-  if (!notification) {
-    return next(new AppError("Không tìm thấy thông báo", 404));
-  }
-
-  res.json({ data: notification });
-});
-
-// PATCH /api/notifications/read-all (Tenant & Owner)
-export const markAllNotificationsRead = asyncHandler(async (req, res) => {
-  await Notification.updateMany(
-    { recipientId: req.user._id, isRead: false },
-    { $set: { isRead: true } }
-  );
-  res.json({ message: "Đã đánh dấu tất cả thông báo là đã đọc" });
 });
