@@ -59,9 +59,9 @@ const ContactForm = ({ roomId = null, defaultMessage = "" }) => {
             await api("/contacts", {
                 method: "POST",
                 body: {
-                    fullName: form.fullName,
-                    phone: form.phone,
-                    email: form.email,
+                    fullName: form.fullName.trim(),
+                    phone: form.phone.replace(/\s+/g, ""),
+                    email: form.email.trim(),
                     message: composedMessage,
                     roomId,
                 },

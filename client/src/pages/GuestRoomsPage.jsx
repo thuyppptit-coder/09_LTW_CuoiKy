@@ -54,7 +54,7 @@ function GuestRoomsContent({ initialBuildingId, initialRegion, onClearSearchPara
     useEffect(() => {
         const currentErrors = validateFilters(filtersRef.current);
         if (currentErrors.price || currentErrors.area) return undefined;
-        const request = dispatch(fetchRooms({ ...debounced, page, limit: 6 }));
+        const request = dispatch(fetchRooms({ ...debounced, page, limit: 6, publicView: true }));
         return () => request.abort();
     }, [dispatch, debounced, page]);
 

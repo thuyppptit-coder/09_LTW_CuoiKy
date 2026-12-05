@@ -58,10 +58,12 @@ const RoomCard = ({ room, to, tone = "pink" }) => {
                         <RoomPlaceholder room={room} tone={tone} />
                     )}
 
-                    <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-brand shadow-xs backdrop-blur-xs dark:bg-slate-900/90 dark:text-emerald-300">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span>Đang trống</span>
-                    </span>
+                    {room.status === "available" && (
+                        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-brand shadow-xs backdrop-blur-xs dark:bg-slate-900/90 dark:text-emerald-300">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                            <span>Đang trống</span>
+                        </span>
+                    )}
                     <span className="absolute top-3 right-3 rounded-full bg-ink/80 px-3 py-1 text-xs font-semibold text-white tabular-nums backdrop-blur-xs">
                         {room.area} m²
                     </span>
