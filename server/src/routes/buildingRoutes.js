@@ -7,7 +7,6 @@ import {
   updateBuilding,
   deleteBuilding,
 } from "../controllers/buildingController.js";
-// Thay bằng tên hàm thực tế từ middleware của A (ví dụ protect, authorize)
 import { optionalAuth, protect, authorize } from "../middleware/auth.js";
 import upload from "../middleware/upload.js";
 

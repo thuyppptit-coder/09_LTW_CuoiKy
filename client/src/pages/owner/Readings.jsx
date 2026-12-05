@@ -18,7 +18,8 @@ const Readings = () => {
     const [message, setMessage] = useState(null);
     const [saving, setSaving] = useState(false);
 
-    const roomsRes = useFetch("/rooms?status=occupied&limit=100");
+    // Phòng có hợp đồng trong tháng đang chọn (kể cả hợp đồng đã kết thúc/hết hạn)
+    const roomsRes = useFetch(`/stats/billable-rooms?month=${month}`);
     const latestRes = useFetch(`/stats/latest-readings?month=${month}`);
 
     const rooms = useMemo(() => {
@@ -180,7 +181,7 @@ const Readings = () => {
             ) : !loadError && rooms.length === 0 ? (
                 <EmptyState
                     icon={<GaugeIcon className="h-6 w-6" />}
-                    title="Chưa có phòng nào đang thuê."
+                    title="Không có phòng nào có hợp đồng trong tháng này."
                 />
             ) : (
                 <section className="overflow-hidden rounded-3xl bg-cream-card p-5 dark:bg-slate-900">

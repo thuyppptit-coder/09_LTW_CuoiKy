@@ -8,6 +8,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { calcInvoice } from "../utils/calcInvoice.js";
 import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 import { notify } from "../services/notificationService.js";
+import { findBillableContract } from "../utils/billing.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DEFAULT_DUE_DAYS = 7; // MỚI: mặc định hạn trả = ngày phát hành + 7 ngày
@@ -38,15 +39,6 @@ const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 // Tháng hiện tại theo giờ Việt Nam, dạng YYYY-MM
 const currentMonthVn = () => new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 7);
 
-// Ngày đầu và ngày cuối của tháng YYYY-MM, lúc 0 giờ UTC (khớp cách lưu startDate/endDate của hợp đồng)
-const getMonthRange = (month) => {
-    const [year, mon] = month.split("-").map(Number);
-    return {
-        start: new Date(Date.UTC(year, mon - 1, 1)),
-        end: new Date(Date.UTC(year, mon, 0)),
-    };
-};
-
 export const createInvoice = asyncHandler(async (req, res) => {
     const { roomId, month } = req.body;
 
@@ -74,17 +66,11 @@ export const createInvoice = asyncHandler(async (req, res) => {
     const building = await Building.findById(room.buildingId);
     if (!building) throw new AppError("Không tìm thấy dãy trọ của phòng", 404);
 
-    // Chỉ tính hóa đơn theo hợp đồng thực sự bao phủ tháng này:
-    // bắt đầu không muộn hơn ngày cuối tháng và kết thúc không sớm hơn ngày đầu tháng
-    const { start: monthStart, end: monthEnd } = getMonthRange(month);
-    const contract = await Contract.findOne({
-        roomId,
-        status: "active",
-        startDate: { $lte: monthEnd },
-        endDate: { $gte: monthStart },
-    }).sort({ startDate: -1 });
+    // Lấy hợp đồng có thời gian giao với tháng cần lập, kể cả hợp đồng đã kết thúc hoặc hết hạn
+    // (để lập được hóa đơn tháng cuối). Ưu tiên hợp đồng active.
+    const contract = await findBillableContract(roomId, month);
     if (!contract) {
-        throw new AppError(`Phòng không có hợp đồng hiệu lực trong tháng ${month}`, 400);
+        throw new AppError(`Phòng không có hợp đồng nào trong tháng ${month}`, 400);
     }
 
     if (await Invoice.exists({ roomId, month })) {
