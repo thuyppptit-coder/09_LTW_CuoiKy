@@ -484,6 +484,11 @@ export default function OwnerContractsPage() {
                 </ul>
               )}
             </div>
+            {settlement.finalMonthBilled === false && (
+              <p className="rounded-2xl bg-amber-100/80 px-4 py-2.5 text-sm text-amber-950 dark:bg-amber-300/15 dark:text-amber-200">
+                Lưu ý: Phòng chưa lập hóa đơn chốt điện nước tháng {settlement.finalMonth}. Bạn vẫn có thể kết thúc hợp đồng và lập hóa đơn chốt sau.
+              </p>
+            )}
             {settlement.invoices.length > 0 && (
               <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                 <input
