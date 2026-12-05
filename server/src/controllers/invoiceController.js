@@ -294,10 +294,24 @@ export const issueInvoice = asyncHandler(async (req, res) => {
     const savedDueDate = invoice.dueDate && invoice.dueDate >= today ? invoice.dueDate : undefined;
     const defaultDueDate = new Date(today.getTime() + DEFAULT_DUE_DAYS * DAY_MS);
 
-    invoice.status = "issued";
-    invoice.issuedAt = new Date();
-    invoice.dueDate = dueDate ?? savedDueDate ?? defaultDueDate;
-    await invoice.save();
+    // Cập nhật nguyên tử theo điều kiện status để chống bấm đúp ghi đè issuedAt
+    const updated = await Invoice.findOneAndUpdate(
+        { _id: invoice._id, status: "draft" },
+        {
+            $set: {
+                status: "issued",
+                issuedAt: new Date(),
+                dueDate: dueDate ?? savedDueDate ?? defaultDueDate,
+            },
+        },
+        { new: true }
+    );
+    if (!updated) throw new AppError("Hóa đơn đã được phát hành hoặc đã đổi trạng thái", 409);
+    Object.assign(invoice, {
+        status: updated.status,
+        issuedAt: updated.issuedAt,
+        dueDate: updated.dueDate,
+    });
 
     const room = await Room.findById(invoice.roomId).select("name");
     await notify({
@@ -331,9 +345,14 @@ export const payInvoice = asyncHandler(async (req, res) => {
         throw new AppError("Chỉ thu tiền được hóa đơn đã phát hành", 400);
     }
 
-    invoice.status = "paid";
-    invoice.paidAt = new Date();
-    await invoice.save();
+    // Cập nhật nguyên tử theo điều kiện status để chống bấm đúp ghi đè paidAt
+    const paid = await Invoice.findOneAndUpdate(
+        { _id: invoice._id, status: "issued" },
+        { $set: { status: "paid", paidAt: new Date() } },
+        { new: true }
+    );
+    if (!paid) throw new AppError("Hóa đơn đã được thu hoặc đã đổi trạng thái", 409);
+    Object.assign(invoice, { status: paid.status, paidAt: paid.paidAt });
 
     const room = await Room.findById(invoice.roomId).select("name");
     await notify({
