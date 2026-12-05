@@ -33,7 +33,8 @@ const useFetch = (path) => {
     // Gọi lại cùng path (sau khi thêm/sửa dữ liệu)
     const refetch = useCallback(() => setReloadKey((k) => k + 1), []);
 
-    return { data, loading, error, refetch };
+    // path = null nghĩa là chưa cần gọi API -> không coi là đang tải
+    return { data, loading: path ? loading : false, error, refetch };
 };
 
 export default useFetch;

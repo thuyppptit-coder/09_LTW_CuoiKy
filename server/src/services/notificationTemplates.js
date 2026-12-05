@@ -157,7 +157,7 @@ export const NOTIFICATION_CONFIG = {
       body:
         Number(d.unpaidInvoicesCount || 0) > 0
           ? `Hợp đồng đã kết thúc. Bạn còn ${d.unpaidInvoicesCount} hóa đơn chưa thanh toán (tổng ${formatVnd(d.unpaidInvoicesTotal)}), vui lòng đối soát khi trả phòng.`
-          : "Hợp đồng đã kết thúc theo yêu cầu không gia hạn của bạn.",
+          : "Hợp đồng đã hết hạn và kết thúc.",
     }),
   },
   contract_terms_changed: {

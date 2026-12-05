@@ -10,6 +10,7 @@ import Modal from "../../components/Modal";
 import { RoomIcon, ContractIcon, WalletIcon, HomeIcon, InvoiceIcon } from "../../components/Icons";
 import { formatMoney, formatDate } from "../../utils/format";
 import { imageUrl } from "../../utils/imageUrl";
+import TenantEndContract from "../../components/TenantEndContract";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -416,7 +417,7 @@ const Overview = () => {
                                                 <Row label="Số lần tự gia hạn">{contract.renewalCount} lần</Row>
                                             )}
                                         </dl>
-
+                                            <TenantEndContract contract={contract} onDone={refetch} />
                                         {unpaidCount > 0 && (
                                             <div className="mt-4 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200">
                                                 <p>

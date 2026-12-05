@@ -1,7 +1,7 @@
 export const STATUS_LABELS = {
-    draft: "Nháp",
-    issued: "Đã phát hành",
-    paid: "Đã thu tiền",
+    draft: "Chờ phát hành",
+    issued: "Chờ thu",
+    paid: "Đã thu",
 };
 
 export const STATUS_COLORS = { draft: "blue", issued: "yellow", paid: "green" };

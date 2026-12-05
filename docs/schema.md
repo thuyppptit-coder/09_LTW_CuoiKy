@@ -72,9 +72,9 @@ Quy tắc: chỉ chuyển trạng thái theo chiều `new -> in_progress -> done
 - `endDate`: Date, required, phải sau `startDate`
 - `rent`: Number, required (giá thuê chốt trên hợp đồng)
 - `deposit`: Number, mặc định 0
-- `status`: `"active"` | `"ended"`, mặc định `"active"`
+- `status`: `"active"` | `"ended"` | `"expired"`, mặc định `"active"`
 - `endedAt`: Date (thời điểm kết thúc thực tế)
-- **Index**: unique `(roomId)` với `partialFilterExpression: { status: "active" }`, đảm bảo mỗi phòng chỉ có 1 hợp đồng hiệu lực (chặn ngay ở DB, kể cả khi hai request đến cùng lúc). Server vẫn kiểm tra trước để trả 409 có thông báo rõ.
+- **Index**: `(roomId, startDate, endDate, status)` (index thường, không unique) để tra hợp đồng của phòng theo khoảng thời gian. Việc chặn trùng được làm ở server: `createContract` kiểm tra phòng đang có hợp đồng hiệu lực và hợp đồng chồng thời gian, nếu có trả `409`. Không dùng unique index trên `roomId` vì một phòng được phép có nhiều hợp đồng không chồng thời gian (ví dụ hợp đồng cũ đã kết thúc, hợp đồng mới bắt đầu ở tương lai).
 
 **`Contact` (`contacts`)**: khách chưa đăng nhập để lại thông tin
 - `fullName`: String, required

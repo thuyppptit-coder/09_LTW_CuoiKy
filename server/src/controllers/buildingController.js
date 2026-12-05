@@ -1,8 +1,7 @@
 import mongoose from "mongoose";
 import Building from "../models/Building.js";
 import Room from "../models/Room.js";
-
-const uploadedImages = (req) => (req.files || []).map((file) => file.path);
+import { uploadRepairImages } from "../middleware/upload.js";
 
 const parseNonNegative = (value) => {
   if (value === undefined || value === null || value === "") return NaN;
@@ -164,10 +163,10 @@ export const createBuilding = async (req, res, next) => {
     const { data, error } = pickBuildingPayload(req.body);
     if (error) return res.status(400).json({ message: error });
 
-    const images = uploadedImages(req);
-    if (images.length > 3) {
+    if ((req.files?.length || 0) > 3) {
       return res.status(400).json({ message: "Mỗi dãy trọ chỉ được có tối đa 3 ảnh" });
     }
+    const images = await uploadRepairImages(req.files || []);
 
     const building = await Building.create({
       ...data,
@@ -198,10 +197,10 @@ export const updateBuilding = async (req, res, next) => {
     if (keptImages === null) {
       return res.status(400).json({ message: "Danh sách ảnh giữ lại không hợp lệ" });
     }
-    const newImages = uploadedImages(req);
-    if (keptImages.length + newImages.length > 3) {
+    if (keptImages.length + (req.files?.length || 0) > 3) {
       return res.status(400).json({ message: "Mỗi dãy trọ chỉ được có tối đa 3 ảnh" });
     }
+    const newImages = await uploadRepairImages(req.files || []);
 
     Object.assign(building, data, { images: [...keptImages, ...newImages] });
     await building.save();

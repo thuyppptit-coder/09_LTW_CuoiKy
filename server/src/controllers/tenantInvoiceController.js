@@ -1,35 +1,24 @@
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { currentMonthVn } from "../utils/vnTime.js";
+import { assertOwnsRoom } from "../utils/ownership.js";
 
 const VISIBLE_STATUSES = ["issued", "paid"];
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-const getCurrentMonth = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    return `${year}-${month}`;
-};
 
 export const getMyInvoices = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
-    const { Invoice, Contract } = mongoose.models;
-    if (!Invoice || !Contract) {
+    const { Invoice } = mongoose.models;
+    if (!Invoice) {
         return res.json({ invoices: [], page, totalPages: 0, total: 0, months: [], selectedMonth: "" });
     }
 
-    const contracts = await Contract.find({ tenantId: req.user._id, status: "active" }).select("_id");
-    const contractIds = contracts.map((c) => c._id);
-    if (contractIds.length === 0) {
-        return res.json({ invoices: [], page, totalPages: 0, total: 0, months: [], selectedMonth: "" });
-    }
-
-    // BR-09: Chỉ lấy hóa đơn thuộc hợp đồng của chính người thuê hiện tại, ẩn draft
+    // BR-09: Chỉ lấy hóa đơn của chính người thuê hiện tại, ẩn draft.
+    // Không lọc theo hợp đồng "active": hóa đơn tháng cuối của hợp đồng đã kết thúc/hết hạn vẫn phải xem được.
     const baseFilter = {
-        contractId: { $in: contractIds },
         tenantId: req.user._id,
         status: { $in: VISIBLE_STATUSES },
     };
@@ -48,7 +37,7 @@ export const getMyInvoices = asyncHandler(async (req, res) => {
         selectedMonth = requestedMonth;
     } else if (months.length > 0) {
         // Mặc định hiển thị tháng hiện tại nếu có, nếu chưa có thì lấy tháng mới nhất
-        const currentMonth = getCurrentMonth();
+        const currentMonth = currentMonthVn();
         selectedMonth = months.includes(currentMonth) ? currentMonth : months[0];
         filter.month = selectedMonth;
     } else {
@@ -83,8 +72,8 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
         throw new AppError("ID không hợp lệ", 400);
     }
 
-    const { Invoice, Contract } = mongoose.models;
-    if (!Invoice || !Contract) {
+    const { Invoice } = mongoose.models;
+    if (!Invoice) {
         throw new AppError("Không tìm thấy hóa đơn", 404);
     }
 
@@ -92,18 +81,16 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
 
     if (req.user.role === "tenant") {
-        const isOwnerTenant = invoice.tenantId?.toString() === req.user._id.toString();
-        const hasMyContract = await Contract.exists({
-            _id: invoice.contractId,
-            tenantId: req.user._id,
-            status: "active",
-        });
-        if (!isOwnerTenant || !hasMyContract) {
+        // Hóa đơn phòng khác -> 403 (kiểm tra ở API, không chỉ ẩn trên giao diện)
+        if (invoice.tenantId?.toString() !== req.user._id.toString()) {
             throw new AppError("Bạn không có quyền xem hóa đơn này", 403);
         }
         if (!VISIBLE_STATUSES.includes(invoice.status)) {
             throw new AppError("Không tìm thấy hóa đơn", 404);
         }
+    } else {
+        // Chủ trọ chỉ xem hóa đơn của phòng thuộc dãy trọ của mình
+        await assertOwnsRoom(invoice.roomId, req.user._id);
     }
 
     if (mongoose.models.Room) {

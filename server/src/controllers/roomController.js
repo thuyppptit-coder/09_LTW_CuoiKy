@@ -6,6 +6,7 @@ import Invoice from "../models/Invoice.js";
 import RepairRequest from "../models/RepairRequest.js";
 import Room from "../models/Room.js";
 import { expirePastContracts } from "./contractController.js";
+import { uploadRepairImages } from "../middleware/upload.js";
 
 const STATUSES = ["available", "occupied", "maintenance"];
 const isOwner = (req) => req.user?.role === "owner";
@@ -246,10 +247,10 @@ export const createRoom = async (req, res, next) => {
     const { data, error } = pickRoomPayload(req.body);
     if (error) return res.status(400).json({ message: error });
 
-    const images = (req.files || []).map((file) => file.path);
-    if (images.length > 3) {
+    if ((req.files?.length || 0) > 3) {
       return res.status(400).json({ message: "Mỗi phòng chỉ được có tối đa 3 ảnh" });
     }
+    const images = await uploadRepairImages(req.files || []);
 
     const initialStatus = req.body.status === "maintenance" ? "maintenance" : "available";
     const room = await Room.create({
@@ -313,10 +314,10 @@ export const updateRoom = async (req, res, next) => {
     if (keptImages === null) {
       return res.status(400).json({ message: "Danh sách ảnh giữ lại không hợp lệ" });
     }
-    const newImages = (req.files || []).map((file) => file.path);
-    if (keptImages.length + newImages.length > 3) {
+    if (keptImages.length + (req.files?.length || 0) > 3) {
       return res.status(400).json({ message: "Mỗi phòng chỉ được có tối đa 3 ảnh" });
     }
+    const newImages = await uploadRepairImages(req.files || []);
 
     Object.assign(room, data, { images: [...keptImages, ...newImages] });
     await room.save();

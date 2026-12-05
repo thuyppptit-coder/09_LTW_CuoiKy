@@ -9,14 +9,18 @@ import { calcInvoice } from "../utils/calcInvoice.js";
 import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 import { notify } from "../services/notificationService.js";
 import { findBillableContract } from "../utils/billing.js";
+import { getOwnerRoomIds, assertOwnsRoom } from "../utils/ownership.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DEFAULT_DUE_DAYS = 7; // MỚI: mặc định hạn trả = ngày phát hành + 7 ngày
+const DEFAULT_DUE_DAYS = 7; // mặc định hạn trả = ngày phát hành + 7 ngày
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Giờ Việt Nam = UTC+7 (cùng cách contractController tính "hôm nay")
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const toNumber = (value) =>
     value === undefined || value === null || value === "" ? NaN : Number(value);
 
-// MỚI: đọc hạn thanh toán từ client. Trống thì trả undefined, sai định dạng thì báo 400.
+// Đọc hạn thanh toán từ client. Trống thì trả undefined, sai định dạng thì báo 400.
 const parseDueDate = (value) => {
     if (value === undefined || value === null || value === "") return undefined;
     const date = new Date(value);
@@ -26,18 +30,26 @@ const parseDueDate = (value) => {
     return date;
 };
 
-// MỚI: 0 giờ UTC hôm nay, khớp với chuỗi YYYY-MM-DD và formatDate(timeZone: "UTC")
+// Ngày hôm nay theo giờ Việt Nam, lưu ở 0 giờ UTC (khớp chuỗi YYYY-MM-DD)
 const startOfToday = () => {
-    const d = new Date();
+    const d = new Date(Date.now() + VN_OFFSET_MS);
     d.setUTCHours(0, 0, 0, 0);
     return d;
 };
 
-// Giờ Việt Nam = UTC+7 (cùng cách contractController tính "hôm nay")
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
 // Tháng hiện tại theo giờ Việt Nam, dạng YYYY-MM
 const currentMonthVn = () => new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 7);
+
+// Nhập bù hoặc sửa tháng cũ: chỉ số mới không được vượt chỉ số cũ của hóa đơn tháng sau
+const checkNextInvoice = async (roomId, month, electricNew, waterNew) => {
+    const next = await Invoice.findOne({ roomId, month: { $gt: month } }).sort({ month: 1 });
+    if (next && (electricNew > next.electricOld || waterNew > next.waterOld)) {
+        throw new AppError(
+            `Chỉ số mới lớn hơn chỉ số cũ của hóa đơn tháng ${next.month}`,
+            400
+        );
+    }
+};
 
 export const createInvoice = asyncHandler(async (req, res) => {
     const { roomId, month } = req.body;
@@ -65,6 +77,9 @@ export const createInvoice = asyncHandler(async (req, res) => {
 
     const building = await Building.findById(room.buildingId);
     if (!building) throw new AppError("Không tìm thấy dãy trọ của phòng", 404);
+    if (String(building.ownerId) !== String(req.user._id)) {
+        throw new AppError("Bạn không có quyền lập hóa đơn cho phòng này", 403);
+    }
 
     // Lấy hợp đồng có thời gian giao với tháng cần lập, kể cả hợp đồng đã kết thúc hoặc hết hạn
     // (để lập được hóa đơn tháng cuối). Ưu tiên hợp đồng active.
@@ -86,6 +101,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     if ([electricOld, waterOld, electricNew, waterNew].some((v) => !Number.isFinite(v) || v < 0)) {
         throw new AppError("Chỉ số điện nước phải là số không âm", 400);
     }
+    await checkNextInvoice(roomId, month, electricNew, waterNew);
 
     const roomFee = getEffectiveRent(contract, month) ?? room.price;
     const { electricPrice, waterPrice, serviceFee } = building;
@@ -121,7 +137,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         waterFee,
         serviceFee,
         total,
-        dueDate, // MỚI
+        dueDate,
     });
 
     res.status(201).json({ invoice });
@@ -131,13 +147,27 @@ export const getInvoices = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
-    const filter = {};
-    if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
-    if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
+    // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
+    // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
+    const filter = { roomId: { $in: await getOwnerRoomIds(req.user._id) } };
+
+    // view: "todo" = chờ phát hành + chờ thu | "month" = tháng hiện tại | còn lại = tất cả
+    // (chỉ chế độ "tất cả" mới áp dụng thêm bộ lọc month/status do client gửi)
+    const view = req.query.view;
+    if (view === "todo") {
+        filter.status = { $in: ["draft", "issued"] };
+    } else if (view === "month") {
+        filter.month = currentMonthVn();
+    } else {
+        if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
+        if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
+    }
+    // "Cần xử lý": tháng cũ nhất (nợ lâu nhất) lên đầu; các chế độ khác: tháng mới nhất lên đầu
+    const sort = view === "todo" ? { month: 1, createdAt: 1 } : { month: -1, createdAt: -1 };
 
     const [invoices, total] = await Promise.all([
         Invoice.find(filter)
-            .sort({ month: -1, createdAt: -1 })
+            .sort(sort)
             .skip((page - 1) * limit)
             .limit(limit)
             .populate("roomId")
@@ -155,6 +185,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "draft") {
         throw new AppError("Chỉ sửa được hóa đơn đang ở trạng thái nháp", 400);
@@ -173,6 +204,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     if ([electricOld, waterOld, electricNew, waterNew].some((v) => !Number.isFinite(v) || v < 0)) {
         throw new AppError("Chỉ số điện nước phải là số không âm", 400);
     }
+    await checkNextInvoice(invoice.roomId, invoice.month, electricNew, waterNew);
 
     const contract = await Contract.findById(invoice.contractId);
     const roomFee = (contract ? getEffectiveRent(contract, invoice.month) : undefined) ?? invoice.roomFee;
@@ -190,7 +222,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
 
     Object.assign(invoice, { roomFee, electricOld, electricNew, waterOld, waterNew, electricFee, waterFee, total });
 
-    // MỚI: cho đổi hoặc xóa hạn thanh toán khi hóa đơn còn là nháp
+    // Cho đổi hoặc xóa hạn thanh toán khi hóa đơn còn là nháp
     if (req.body?.dueDate === "" || req.body?.dueDate === null) {
         invoice.dueDate = undefined;
     } else {
@@ -206,13 +238,34 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     res.json({ invoice });
 });
 
+export const deleteInvoice = asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        throw new AppError("id không hợp lệ", 400);
+    }
+
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
+
+    if (invoice.status !== "draft") {
+        throw new AppError("Chỉ xóa được hóa đơn đang ở trạng thái nháp", 400);
+    }
+    if (await Invoice.exists({ roomId: invoice.roomId, month: { $gt: invoice.month } })) {
+        throw new AppError("Phòng đã có hóa đơn tháng sau, không thể xóa hóa đơn này", 409);
+    }
+
+    const deleted = await Invoice.findOneAndDelete({ _id: invoice._id, status: "draft" });
+    if (!deleted) throw new AppError("Hóa đơn đã đổi trạng thái, không thể xóa", 400);
+
+    res.json({ message: "Đã xóa hóa đơn nháp" });
+});
+
 export const issueInvoice = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
         throw new AppError("id không hợp lệ", 400);
     }
 
-    // MỚI: hạn thanh toán do chủ trọ chọn (tùy chọn). Dùng req.body?. vì Express 5
-    // để req.body là undefined khi request không có nội dung.
+    // Dùng req.body?. vì Express 5 để req.body là undefined khi request không có nội dung
     const dueDate = parseDueDate(req.body?.dueDate);
     const today = startOfToday();
     if (dueDate && dueDate < today) {
@@ -221,20 +274,18 @@ export const issueInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "draft") {
         throw new AppError("Chỉ phát hành được hóa đơn đang ở trạng thái nháp", 400);
     }
 
-    const issuedAt = new Date();
-    // MỚI: ưu tiên ngày chủ trọ gửi, rồi hạn đã lưu lúc tạo nháp (nếu chưa quá), cuối cùng là mặc định +7 ngày
+    // Ưu tiên ngày chủ trọ gửi, rồi hạn đã lưu lúc tạo nháp (nếu chưa quá), cuối cùng là +7 ngày
     const savedDueDate = invoice.dueDate && invoice.dueDate >= today ? invoice.dueDate : undefined;
-    const defaultDueDate = new Date(
-        Date.UTC(issuedAt.getUTCFullYear(), issuedAt.getUTCMonth(), issuedAt.getUTCDate() + DEFAULT_DUE_DAYS)
-    );
+    const defaultDueDate = new Date(today.getTime() + DEFAULT_DUE_DAYS * DAY_MS);
 
     invoice.status = "issued";
-    invoice.issuedAt = issuedAt;
+    invoice.issuedAt = new Date();
     invoice.dueDate = dueDate ?? savedDueDate ?? defaultDueDate;
     await invoice.save();
 
@@ -264,6 +315,7 @@ export const payInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "issued") {
         throw new AppError("Chỉ thu tiền được hóa đơn đã phát hành", 400);
