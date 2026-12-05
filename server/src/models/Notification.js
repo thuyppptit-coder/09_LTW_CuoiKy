@@ -13,7 +13,10 @@ const notificationSchema = new mongoose.Schema(
       enum: [
         "non_renewal_requested",
         "non_renewal_withdrawn",
-        "non_renewal_auto_approved",
+        "non_renewal_acknowledged",
+        "non_renewal_auto_acknowledged",
+        "contract_auto_renewed",
+        "contract_expired",
         "contract_expired_with_debt",
       ],
       required: true,

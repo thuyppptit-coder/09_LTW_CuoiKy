@@ -30,10 +30,32 @@ const contractSchema = new mongoose.Schema(
       enum: ["active", "ended", "expired"],
       default: "active",
     },
-    hasUnpaidDebt: { type: Boolean, default: false },
+    hasOutstandingDebt: { type: Boolean, default: false },
     unpaidDebtCount: { type: Number, min: 0, default: 0 },
     unpaidDebtTotal: { type: Number, min: 0, default: 0 },
     debtMarkedAt: { type: Date, default: null },
+    renewalCount: { type: Number, min: 0, default: 0 },
+    auditLogs: {
+      type: [
+        new mongoose.Schema(
+          {
+            action: {
+              type: String,
+              enum: ["auto_renewed", "expired", "ended"],
+              required: true,
+            },
+            fromStatus: { type: String, default: null },
+            toStatus: { type: String, required: true },
+            actorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            actorRole: { type: String, enum: ["tenant", "owner", "system"], default: "system" },
+            note: { type: String, trim: true, default: "" },
+            at: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

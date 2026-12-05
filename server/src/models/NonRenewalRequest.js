@@ -4,17 +4,17 @@ const auditLogSchema = new mongoose.Schema(
   {
     action: {
       type: String,
-      enum: ["created", "withdrawn", "approved", "rejected", "auto_approved"],
+      enum: ["created", "acknowledged", "auto_acknowledged", "withdrawn"],
       required: true,
     },
     fromStatus: {
       type: String,
-      enum: ["pending", "approved", "rejected", "withdrawn", null],
+      enum: ["pending", "acknowledged", "withdrawn", null],
       default: null,
     },
     toStatus: {
       type: String,
-      enum: ["pending", "approved", "rejected", "withdrawn"],
+      enum: ["pending", "acknowledged", "withdrawn"],
       required: true,
     },
     actorId: {
@@ -41,6 +41,10 @@ const nonRenewalRequestSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    contractEndDate: {
+      type: Date,
+      required: true,
+    },
     roomId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Room",
@@ -64,27 +68,31 @@ const nonRenewalRequestSchema = new mongoose.Schema(
       maxlength: [500, "Lý do không được vượt quá 500 ký tự"],
       default: "",
     },
+    expectedMoveOutDate: {
+      type: Date,
+      default: null,
+    },
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected", "withdrawn"],
+      enum: ["pending", "acknowledged", "withdrawn"],
       default: "pending",
       index: true,
     },
     requestedAt: { type: Date, default: Date.now },
-    withdrawnAt: { type: Date, default: null },
-    decidedAt: { type: Date, default: null },
-    decidedBy: {
+    acknowledgedAt: { type: Date, default: null },
+    acknowledgedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
-    decisionNote: {
+    acknowledgementNote: {
       type: String,
       trim: true,
-      maxlength: [500, "Ghi chú phản hồi không được vượt quá 500 ký tự"],
+      maxlength: 500,
       default: "",
     },
-    autoApproved: { type: Boolean, default: false },
+    autoAcknowledged: { type: Boolean, default: false },
+    withdrawnAt: { type: Date, default: null },
     unpaidInvoicesCountAtRequest: { type: Number, min: 0, default: 0 },
     unpaidInvoicesTotalAtRequest: { type: Number, min: 0, default: 0 },
     auditLogs: { type: [auditLogSchema], default: [] },
@@ -92,10 +100,13 @@ const nonRenewalRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// DB-level guard: mỗi hợp đồng chỉ có tối đa 1 yêu cầu đang pending
+// Mỗi hợp đồng tối đa 1 yêu cầu pending hoặc acknowledged trong cùng kỳ endDate
 nonRenewalRequestSchema.index(
-  { contractId: 1 },
-  { unique: true, partialFilterExpression: { status: "pending" } }
+  { contractId: 1, contractEndDate: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ["pending", "acknowledged"] } },
+  }
 );
 nonRenewalRequestSchema.index({ tenantId: 1, createdAt: -1 });
 
