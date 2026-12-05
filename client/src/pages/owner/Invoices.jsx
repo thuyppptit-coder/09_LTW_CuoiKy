@@ -23,6 +23,7 @@ const filterInputClass =
     "min-h-10 rounded-xl border border-black/10 bg-white/70 px-4 py-2 text-sm text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-ink/20 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:ring-white/20";
 
 const Invoices = () => {
+    const [view, setView] = useState("active");
     const [month, setMonth] = useState("");
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
@@ -36,20 +37,43 @@ const Invoices = () => {
         const query = new URLSearchParams({ page, limit: 10 });
         if (month) query.set("month", month);
         if (status) query.set("status", status);
+        if (view === "active") query.set("view", "active");
         return `/invoices?${query}`;
-    }, [month, status, page]);
+    }, [month, status, view, page]);
 
     const { data, loading, error, refetch } = useFetch(path);
     const invoices = data?.invoices ?? [];
 
+    const handleView = (e) => {
+        setView(e.target.value);
+        setMonth("");
+        setStatus("");
+        setPage(1);
+    };
+
     const handleMonth = (e) => {
         setMonth(e.target.value);
+        setView("all");
         setPage(1);
     };
 
     const handleStatus = (e) => {
         setStatus(e.target.value);
+        setView("all");
         setPage(1);
+    };
+
+    const handleDelete = async (invoice) => {
+        const room = invoice.roomId?.name ?? "—";
+        if (!window.confirm(`Xóa hóa đơn nháp phòng ${room} tháng ${invoice.month}?`)) return;
+        setActionError("");
+        try {
+            await api(`/invoices/${invoice._id}`, { method: "DELETE" });
+            if (invoices.length === 1 && page > 1) setPage(page - 1);
+            else refetch();
+        } catch (err) {
+            setActionError(err.message);
+        }
     };
 
     const openConfirmModal = (invoice) => {
@@ -85,6 +109,15 @@ const Invoices = () => {
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-4 rounded-3xl bg-cream-card px-5 py-4 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <label htmlFor="view" className="text-sm font-medium opacity-75">
+                        Phạm vi:
+                    </label>
+                    <select id="view" value={view} onChange={handleView} className={filterInputClass}>
+                        <option value="active">Tháng này và chưa thu</option>
+                        <option value="all">Tất cả</option>
+                    </select>
+                </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                     <label htmlFor="month" className="text-sm font-medium opacity-75">
                         Tháng:
@@ -126,7 +159,7 @@ const Invoices = () => {
             ) : invoices.length === 0 ? (
                 <EmptyState
                     icon={<InvoiceIcon className="h-6 w-6" />}
-                    title="Chưa có hóa đơn nào."
+                    title="Không có hóa đơn nào."
                 />
             ) : (
                 <ul className="space-y-3">
@@ -136,6 +169,7 @@ const Invoices = () => {
                             invoice={inv}
                             onDetail={setDetail}
                             onAction={openConfirmModal}
+                            onDelete={handleDelete}
                         />
                     ))}
                 </ul>

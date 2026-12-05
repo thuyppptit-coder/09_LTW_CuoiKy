@@ -3,6 +3,7 @@ import {
     createInvoice,
     getInvoices,
     updateInvoice,
+    deleteInvoice,
     issueInvoice,
     payInvoice,
 } from "../controllers/invoiceController.js";
@@ -15,6 +16,7 @@ router.use(protect);
 router.post("/", authorize("owner"), createInvoice);
 router.get("/", authorize("owner"), getInvoices);
 router.patch("/:id", authorize("owner"), updateInvoice);
+router.delete("/:id", authorize("owner"), deleteInvoice);
 router.patch("/:id/issue", authorize("owner"), issueInvoice);
 router.patch("/:id/pay", authorize("owner"), payInvoice);
 

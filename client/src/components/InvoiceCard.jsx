@@ -11,7 +11,7 @@ import {
     isInvoiceOverdue,
 } from "../utils/invoiceStatus";
 
-const InvoiceCard = ({ invoice, onDetail, onAction }) => {
+const InvoiceCard = ({ invoice, onDetail, onAction, onDelete }) => {
     const overdue = isInvoiceOverdue(invoice);
 
     return (
@@ -40,6 +40,9 @@ const InvoiceCard = ({ invoice, onDetail, onAction }) => {
 
             <div className="flex flex-wrap items-center gap-2">
                 <Button variant="secondary" onClick={() => onDetail(invoice)}>Chi tiết</Button>
+                {onDelete && invoice.status === "draft" && (
+                    <Button variant="danger" onClick={() => onDelete(invoice)}>Xóa</Button>
+                )}
                 {onAction && NEXT_STATUS[invoice.status] && (
                     <Button onClick={() => onAction(invoice)}>{NEXT_LABELS[invoice.status]}</Button>
                 )}

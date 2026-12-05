@@ -4,6 +4,7 @@ import Building from "../models/Building.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { findBillableRooms } from "../utils/billing.js";
+import { expirePastContracts } from "./contractController.js";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,6 +17,9 @@ const getTodayVnUtc = () => {
 };
 
 export const getSummary = asyncHandler(async (req, res) => {
+    // Cập nhật hợp đồng quá hạn và trạng thái phòng trước khi đếm
+    await expirePastContracts();
+
     const rooms = { available: 0, occupied: 0, maintenance: 0 };
 
     const counts = await Room.aggregate([
