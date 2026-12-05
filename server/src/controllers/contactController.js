@@ -2,21 +2,22 @@ import mongoose from "mongoose";
 import Building from "../models/Building.js";
 import Contact from "../models/Contact.js";
 import Room from "../models/Room.js";
+import { isValidEmail, isValidPhone, normalizePhone } from "../utils/validators.js";
 
 const CONTACT_STATUSES = ["Mới", "Đã liên hệ", "Đã hẹn xem", "Đã chốt", "Không thuê"];
-const isValidPhone = (phone) => /^0\d{9}$/.test(phone) && !/^(\d)\1{9}$/.test(phone);
-const isValidEmail = (email) => !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 export const createContact = async (req, res, next) => {
   try {
-    const { roomId, fullName, phone, email = "", message } = req.body;
-    if (!fullName?.trim() || !phone || !message?.trim()) {
+    const { roomId, fullName, email = "", message } = req.body;
+    const phone = normalizePhone(req.body.phone);
+    const isText = (value) => typeof value === "string" && value.trim() !== "";
+    if (!isText(fullName) || !isText(phone) || !isText(message)) {
       return res.status(400).json({ message: "Vui lòng nhập đầy đủ họ tên, số điện thoại và nội dung" });
     }
     if (!isValidPhone(phone)) {
       return res.status(400).json({ message: "Số điện thoại phải gồm 10 số, bắt đầu bằng 0 và không được lặp cùng một số" });
     }
-    if (!isValidEmail(email)) {
+    if (typeof email !== "string" || (email.trim() !== "" && !isValidEmail(email.trim()))) {
       return res.status(400).json({ message: "Email không đúng định dạng" });
     }
     if (roomId && (!mongoose.isValidObjectId(roomId) || !(await Room.exists({ _id: roomId })))) {
