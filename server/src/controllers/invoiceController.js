@@ -9,6 +9,7 @@ import { calcInvoice } from "../utils/calcInvoice.js";
 import { getEffectiveRent } from "../utils/getEffectiveRent.js";
 import { notify } from "../services/notificationService.js";
 import { findBillableContract } from "../utils/billing.js";
+import { getOwnerRoomIds, assertOwnsRoom } from "../utils/ownership.js";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DEFAULT_DUE_DAYS = 7; // mặc định hạn trả = ngày phát hành + 7 ngày
@@ -76,6 +77,9 @@ export const createInvoice = asyncHandler(async (req, res) => {
 
     const building = await Building.findById(room.buildingId);
     if (!building) throw new AppError("Không tìm thấy dãy trọ của phòng", 404);
+    if (String(building.ownerId) !== String(req.user._id)) {
+        throw new AppError("Bạn không có quyền lập hóa đơn cho phòng này", 403);
+    }
 
     // Lấy hợp đồng có thời gian giao với tháng cần lập, kể cả hợp đồng đã kết thúc hoặc hết hạn
     // (để lập được hóa đơn tháng cuối). Ưu tiên hợp đồng active.
@@ -143,17 +147,27 @@ export const getInvoices = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
 
-    const filter = {};
-    if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
-    if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
-    // Chế độ gọn: tháng hiện tại và mọi hóa đơn chưa thu
-    if (req.query.view === "active" && !filter.month && !filter.status) {
-        filter.$or = [{ month: currentMonthVn() }, { status: { $in: ["draft", "issued"] } }];
+    // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
+    // Chỉ hóa đơn của các phòng thuộc dãy trọ của chủ trọ đang đăng nhập
+    const filter = { roomId: { $in: await getOwnerRoomIds(req.user._id) } };
+
+    // view: "todo" = chờ phát hành + chờ thu | "month" = tháng hiện tại | còn lại = tất cả
+    // (chỉ chế độ "tất cả" mới áp dụng thêm bộ lọc month/status do client gửi)
+    const view = req.query.view;
+    if (view === "todo") {
+        filter.status = { $in: ["draft", "issued"] };
+    } else if (view === "month") {
+        filter.month = currentMonthVn();
+    } else {
+        if (typeof req.query.month === "string" && req.query.month) filter.month = req.query.month;
+        if (typeof req.query.status === "string" && req.query.status) filter.status = req.query.status;
     }
+    // "Cần xử lý": tháng cũ nhất (nợ lâu nhất) lên đầu; các chế độ khác: tháng mới nhất lên đầu
+    const sort = view === "todo" ? { month: 1, createdAt: 1 } : { month: -1, createdAt: -1 };
 
     const [invoices, total] = await Promise.all([
         Invoice.find(filter)
-            .sort({ month: -1, createdAt: -1 })
+            .sort(sort)
             .skip((page - 1) * limit)
             .limit(limit)
             .populate("roomId")
@@ -171,6 +185,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "draft") {
         throw new AppError("Chỉ sửa được hóa đơn đang ở trạng thái nháp", 400);
@@ -230,6 +245,7 @@ export const deleteInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "draft") {
         throw new AppError("Chỉ xóa được hóa đơn đang ở trạng thái nháp", 400);
@@ -258,6 +274,7 @@ export const issueInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "draft") {
         throw new AppError("Chỉ phát hành được hóa đơn đang ở trạng thái nháp", 400);
@@ -298,6 +315,7 @@ export const payInvoice = asyncHandler(async (req, res) => {
 
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+    await assertOwnsRoom(invoice.roomId, req.user._id);
 
     if (invoice.status !== "issued") {
         throw new AppError("Chỉ thu tiền được hóa đơn đã phát hành", 400);

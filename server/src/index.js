@@ -69,8 +69,8 @@ connectDB().then(async () => {
     try {
         await runNonRenewalDailyJob();
     } catch (error) {
+        // Chỉ ghi log: lỗi của tác vụ phụ không được làm sập cả server (cron sẽ chạy lại)
         console.error("Không thể chạy tác vụ hợp đồng không gia hạn:", error);
-        process.exit(1);
     }
     startNonRenewalCronJob();
     app.listen(PORT, () => {

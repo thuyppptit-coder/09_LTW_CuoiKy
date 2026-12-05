@@ -12,6 +12,7 @@ import ImageUploader from "../../components/ImageUploader";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { RoomIcon } from "../../components/Icons";
+import useConfirm from "../../hooks/useConfirm";
 import { formatDate, formatMoney } from "../../utils/format";
 import { imageUrl } from "../../utils/imageUrl";
 import { createImageFormData } from "../../utils/imageFormData";
@@ -65,6 +66,7 @@ const Rooms = ({ buildingId: selectedBuildingId = "" }) => {
     const [imageError, setImageError] = useState("");
     const [saving, setSaving] = useState(false);
     const [actionError, setActionError] = useState("");
+    const { confirm, confirmDialog } = useConfirm();
 
     const activeBuildingId = selectedBuildingId || buildingFilter;
 
@@ -181,7 +183,7 @@ const Rooms = ({ buildingId: selectedBuildingId = "" }) => {
             setActionError(`Không thể xóa Phòng ${room.name}: ${room.deleteBlockReason.toLowerCase()}.`);
             return;
         }
-        if (!window.confirm(`Xóa phòng ${room.name}?`)) return;
+        if (!(await confirm({ title: "Xóa phòng", message: `Xóa phòng ${room.name}?` }))) return;
         setActionError("");
         try {
             await api(`/rooms/${room._id}`, { method: "DELETE" });
@@ -193,6 +195,7 @@ const Rooms = ({ buildingId: selectedBuildingId = "" }) => {
 
     return (
         <div className="space-y-5">
+            {confirmDialog}
             <div className="space-y-3 rounded-xl bg-cream-card p-5 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">

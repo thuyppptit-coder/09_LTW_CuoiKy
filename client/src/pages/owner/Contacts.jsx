@@ -8,6 +8,7 @@ import Button from "../../components/Button";
 import Spinner from "../../components/Spinner";
 import EmptyState from "../../components/EmptyState";
 import { ArrowRightIcon, ContactIcon, PhoneIcon } from "../../components/Icons";
+import useConfirm from "../../hooks/useConfirm";
 
 const CONTACT_STATUSES = ["Mới", "Đã liên hệ", "Đã hẹn xem", "Đã chốt", "Không thuê"];
 const STATUS_COLORS = {
@@ -23,6 +24,7 @@ const Contacts = () => {
     const [status, setStatus] = useState("");
     const [updatingId, setUpdatingId] = useState(null);
     const [actionError, setActionError] = useState("");
+    const { confirm, confirmDialog } = useConfirm();
     const { data, loading, error, refetch } = useFetch("/contacts");
 
     const { contacts, counts } = useMemo(() => {
@@ -56,7 +58,7 @@ const Contacts = () => {
     };
 
     const handleDelete = async (contact) => {
-        if (!window.confirm(`Xóa liên hệ của ${contact.fullName}?`)) return;
+        if (!(await confirm({ title: "Xóa liên hệ", message: `Xóa liên hệ của ${contact.fullName}?` }))) return;
         setUpdatingId(contact._id);
         setActionError("");
         try {
@@ -72,6 +74,7 @@ const Contacts = () => {
 
     return (
         <div className="space-y-5">
+            {confirmDialog}
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-cream-card p-4 dark:bg-slate-900">
                 {[["", "Tất cả"], ...CONTACT_STATUSES.map((item) => [item, item])].map(([value, label]) => (
                     <button

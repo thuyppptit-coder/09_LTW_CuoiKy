@@ -74,7 +74,7 @@
   - **Tạo/Kết thúc hợp đồng**: Chủ trọ gọi `POST /api/contracts` → server kiểm tra phòng có hợp đồng `active` chưa (nếu có trả `409`) → tạo hợp đồng mới và cập nhật `Room.status` sang `occupied`. Khi gọi `PATCH /api/contracts/:id/end` → cập nhật `Contract.status = 'ended'`, ghi `endedAt` và trả `Room.status` về `available`.
   - **Trang khách**: Gõ ô tìm kiếm/lọc → `useDebounce` trì hoãn gọi API `GET /api/rooms?status=available&...` → hiển thị danh sách phòng trống.
 - **Lỗi thường gặp**:
-  - Hai người cùng tạo hợp đồng cho một phòng cùng lúc nếu thiếu partial unique index `{ roomId: 1 }` với `partialFilterExpression: { status: "active" }` trong MongoDB.
+  - Hai người cùng tạo hợp đồng cho một phòng đúng cùng lúc có thể cùng vượt qua bước kiểm tra ở server (không có unique index ở DB vì một phòng được phép có nhiều hợp đồng không chồng thời gian). Xác suất rất thấp với một chủ trọ; nếu cần chặt hơn thì dùng transaction hoặc khóa theo `roomId`.
   - Đặt tên file store trùng hoặc lệch đường dẫn khi ghép nhánh vào `main` (cần thống nhất import duy nhất 1 `store` tại `main.jsx`).
 
 ### 5.5. Chỉ số điện nước, Hóa đơn & Dashboard (Đặng Phương Thúy)

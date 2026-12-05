@@ -4,6 +4,8 @@ import Building from "../models/Building.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { findBillableRooms } from "../utils/billing.js";
+import { getOwnerRoomIds } from "../utils/ownership.js";
+import { currentYearVn } from "../utils/vnTime.js";
 import { expirePastContracts } from "./contractController.js";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -21,15 +23,17 @@ export const getSummary = asyncHandler(async (req, res) => {
     await expirePastContracts();
 
     const rooms = { available: 0, occupied: 0, maintenance: 0 };
+    const roomIds = await getOwnerRoomIds(req.user._id);
 
     const counts = await Room.aggregate([
+        { $match: { _id: { $in: roomIds } } },
         { $group: { _id: "$status", count: { $sum: 1 } } },
     ]);
     counts.forEach(({ _id, count }) => {
         if (_id in rooms) rooms[_id] = count;
     });
 
-    const overdueRooms = (await Invoice.distinct("roomId", { status: "issued" })).length;
+    const overdueRooms = (await Invoice.distinct("roomId", { status: "issued", roomId: { $in: roomIds } })).length;
 
     res.json({ rooms, overdueRooms });
 });
@@ -38,9 +42,10 @@ export const getSummary = asyncHandler(async (req, res) => {
 // Trong đó hóa đơn "quá hạn" là hóa đơn có hạn thanh toán trước hôm nay.
 export const getOverdue = asyncHandler(async (req, res) => {
     const today = getTodayVnUtc();
+    const roomIds = await getOwnerRoomIds(req.user._id);
 
     const overdue = await Invoice.aggregate([
-        { $match: { status: "issued" } },
+        { $match: { status: "issued", roomId: { $in: roomIds } } },
         {
             // Hạn thực tế: dueDate nếu có, không thì ngày phát hành + 7 ngày
             $addFields: {
@@ -95,13 +100,15 @@ export const getOverdue = asyncHandler(async (req, res) => {
 });
 
 export const getRevenue = asyncHandler(async (req, res) => {
-    const year = String(req.query.year || new Date().getFullYear());
+    const year = String(req.query.year || currentYearVn());
     if (!/^\d{4}$/.test(year)) {
         throw new AppError("year phải gồm 4 chữ số", 400);
     }
 
+    const roomIds = await getOwnerRoomIds(req.user._id);
+
     const rows = await Invoice.aggregate([
-        { $match: { status: "paid", month: { $regex: `^${year}-` } } },
+        { $match: { status: "paid", roomId: { $in: roomIds }, month: { $regex: `^${year}-` } } },
         {
             $group: {
                 _id: "$month",
@@ -134,7 +141,9 @@ export const getRevenue = asyncHandler(async (req, res) => {
 // kèm danh sách phòng đã có hóa đơn ngay trong `month` để UI tránh nhập trùng.
 export const getLatestReadings = asyncHandler(async (req, res) => {
     const hasMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || "");
-    const match = hasMonth ? { month: { $lt: req.query.month } } : {};
+    const roomIds = await getOwnerRoomIds(req.user._id);
+    const match = { roomId: { $in: roomIds } };
+    if (hasMonth) match.month = { $lt: req.query.month };
 
     const [rows, monthInvoices] = await Promise.all([
         Invoice.aggregate([
@@ -149,7 +158,7 @@ export const getLatestReadings = asyncHandler(async (req, res) => {
             },
         ]),
         hasMonth
-            ? Invoice.find({ month: req.query.month })
+            ? Invoice.find({ month: req.query.month, roomId: { $in: roomIds } })
                   .select("roomId status electricOld waterOld electricNew waterNew total")
                   .lean()
             : [],

@@ -478,7 +478,7 @@ export default function OwnerContractsPage() {
                 <ul className="space-y-1 rounded-2xl bg-cream/80 p-3 text-sm dark:bg-slate-950/60">
                   {settlement.invoices.map((invoice) => (
                     <li key={invoice._id}>
-                      {invoice.month} · {invoice.status === "draft" ? "Nháp" : "Đã phát hành, chưa thu"} · {formatMoney(invoice.total)}
+                      {invoice.month} · {invoice.status === "draft" ? "Chờ phát hành" : "Chờ thu"} · {formatMoney(invoice.total)}
                     </li>
                   ))}
                 </ul>

@@ -12,6 +12,7 @@ import Rooms from "./Rooms";
 import { BuildingIcon, ChevronLeftIcon, ChevronRightIcon } from "../../components/Icons";
 import { formatMoney } from "../../utils/format";
 import { createImageFormData } from "../../utils/imageFormData";
+import useConfirm from "../../hooks/useConfirm";
 import { imageUrl } from "../../utils/imageUrl";
 
 const ICON_TONES = [
@@ -54,6 +55,7 @@ const Buildings = () => {
     const { data, loading, error, refetch } = useFetch("/buildings");
     const [editing, setEditing] = useState(undefined);
     const [actionError, setActionError] = useState(null);
+    const { confirm, confirmDialog } = useConfirm();
     const buildings = data?.data ?? [];
     const building = buildings.find((item) => item._id === buildingId);
 
@@ -78,7 +80,7 @@ const Buildings = () => {
             });
             return;
         }
-        if (!window.confirm(`Xóa dãy trọ "${item.name}"?`)) return;
+        if (!(await confirm({ title: "Xóa dãy trọ", message: `Xóa dãy trọ "${item.name}"?` }))) return;
         setActionError(null);
         try {
             await api(`/buildings/${item._id}`, { method: "DELETE" });
@@ -160,6 +162,7 @@ const Buildings = () => {
 
     return (
         <div className="space-y-5">
+            {confirmDialog}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-cream-card px-5 py-4 dark:bg-slate-900">
                 <div>
                     <p className="text-sm font-semibold tabular-nums">
