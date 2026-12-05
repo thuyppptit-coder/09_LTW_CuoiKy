@@ -19,7 +19,7 @@ const findTenantActiveContracts = async (tenantId) => {
 // POST /api/repairs  (tenant, multipart/form-data)
 export const createRepair = asyncHandler(async (req, res) => {
     const { title, description, roomId: requestedRoomId } = req.body;
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim()) {
         throw new AppError("Vui lòng nhập tiêu đề", 400);
     }
 
@@ -49,7 +49,7 @@ export const createRepair = asyncHandler(async (req, res) => {
         roomId: matchedContract.roomId,
         contractId: matchedContract._id,
         title: title.trim(),
-        description: description?.trim() || "",
+        description: typeof description === "string" ? description.trim() : "",
         images,
     });
 
