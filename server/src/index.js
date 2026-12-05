@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import { createCorsOptions } from "./config/cors.js";
 import User from "./models/User.js";
 import { ensureDefaultImages } from "./seed/defaultImages.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -35,8 +36,13 @@ try {
 
 const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
+app.use(cors(createCorsOptions(process.env.CLIENT_URL || undefined)));
 app.use(express.json());
+// Express 5 để req.body là undefined khi request không có nội dung: gán {} để controller không bị lỗi 500
+app.use((req, res, next) => {
+    req.body ??= {};
+    next();
+});
 app.use("/uploads", express.static("uploads"));
 
 app.get("/api/health", (req, res) => {
@@ -61,11 +67,16 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 connectDB().then(async () => {
-    await User.updateMany(
-        { role: "owner", name: /^chủ trọ demo$/i },
-        { $set: { name: "Chủ trọ" } }
-    );
-    await ensureDefaultImages();
+    // Các tác vụ phụ: lỗi chỉ ghi log, server vẫn khởi động
+    try {
+        await User.updateMany(
+            { role: "owner", name: /^chủ trọ demo$/i },
+            { $set: { name: "Chủ trọ" } }
+        );
+        await ensureDefaultImages();
+    } catch (error) {
+        console.error("Không thể khởi tạo dữ liệu mặc định:", error);
+    }
     try {
         await runNonRenewalDailyJob();
     } catch (error) {
