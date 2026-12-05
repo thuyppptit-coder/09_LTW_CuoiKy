@@ -11,6 +11,57 @@ import { RoomIcon, ContractIcon, WalletIcon, HomeIcon, InvoiceIcon } from "../..
 import { formatMoney, formatDate } from "../../utils/format";
 import { imageUrl } from "../../utils/imageUrl";
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const NON_RENEWAL_STATUS_META = {
+    pending: { label: "Chờ chủ trọ xác nhận", color: "yellow" },
+    acknowledged: { label: "Chủ trọ đã xác nhận", color: "green" },
+    withdrawn: { label: "Đã rút lại", color: "gray" },
+};
+
+const REASON_PRESETS = [
+    "Chuyển chỗ làm / chuyển công tác",
+    "Tốt nghiệp / về quê",
+    "Chuyển sang nơi ở khác phù hợp hơn",
+    "Thay đổi nhu cầu cá nhân",
+    "Khác",
+];
+
+const PROGRESS_STEPS = [
+    "Gửi yêu cầu",
+    "Chủ trọ xác nhận",
+    "Hết hạn",
+    "Trả phòng",
+];
+
+const getVnDayIndex = (date) =>
+    Math.floor((new Date(date).getTime() + VN_OFFSET_MS) / MS_PER_DAY);
+
+const getRemainingDays = (endDate) => {
+    if (!endDate) return null;
+    return getVnDayIndex(endDate) - getVnDayIndex(new Date());
+};
+
+const addDays = (date, deltaDays) =>
+    new Date(new Date(date).getTime() + deltaDays * MS_PER_DAY);
+
+const toDateInputValue = (date) => {
+    if (!date) return "";
+    const shifted = new Date(new Date(date).getTime() + VN_OFFSET_MS);
+    const yyyy = shifted.getUTCFullYear();
+    const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(shifted.getUTCDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const getActiveProgressStep = (contractStatus, reqStatus) => {
+    if (contractStatus === "expired") return 3;
+    if (reqStatus === "acknowledged") return 2;
+    if (reqStatus === "pending") return 1;
+    return 0;
+};
+
 const Row = ({ label, children }) => (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 py-3 last:border-b-0 dark:border-white/10">
         <dt className="text-sm opacity-70">{label}</dt>
@@ -23,24 +74,66 @@ const Overview = () => {
     const {
         data: unpaidData,
         loading: unpaidLoading,
-        refetch: refetchUnpaid,
     } = useFetch("/invoices/mine?month=all&status=issued&limit=50");
-    const [cancelling, setCancelling] = useState(null);
+
+    const [nonRenewing, setNonRenewing] = useState(null);
+    const [reasonPreset, setReasonPreset] = useState("");
+    const [customReason, setCustomReason] = useState("");
+    const [expectedMoveOutDate, setExpectedMoveOutDate] = useState("");
+    const [withdrawing, setWithdrawing] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [actionError, setActionError] = useState("");
+    const [actionNotice, setActionNotice] = useState("");
 
-    const handleCancelContract = async () => {
-        if (!cancelling) return;
+    const handleCreateNonRenewal = async () => {
+        if (!nonRenewing) return;
+        const resolvedReason =
+            reasonPreset === "Khác" ? customReason.trim() : reasonPreset.trim();
         setSubmitting(true);
         setActionError("");
+        setActionNotice("");
         try {
-            await api(`/contracts/${cancelling._id}/end`, { method: "PATCH" });
-            setCancelling(null);
+            const res = await api("/non-renewal-requests", {
+                method: "POST",
+                body: {
+                    contractId: nonRenewing._id,
+                    reason: resolvedReason,
+                    expectedMoveOutDate: expectedMoveOutDate || null,
+                },
+            });
+            setNonRenewing(null);
+            setReasonPreset("");
+            setCustomReason("");
+            setExpectedMoveOutDate("");
+            setActionNotice(
+                res.warning ||
+                    `Đã gửi yêu cầu không gia hạn. Hợp đồng vẫn hiệu lực đến hết ngày ${formatDate(nonRenewing.endDate)}.`
+            );
             refetch();
-            refetchUnpaid();
+            window.dispatchEvent(new Event("tenant-notifications-refresh"));
         } catch (err) {
             setActionError(err.message);
-            setCancelling(null);
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleWithdrawNonRenewal = async () => {
+        if (!withdrawing) return;
+        setSubmitting(true);
+        setActionError("");
+        setActionNotice("");
+        try {
+            await api(`/non-renewal-requests/${withdrawing._id}/withdraw`, {
+                method: "PATCH",
+            });
+            setWithdrawing(null);
+            setActionNotice("Đã rút lại yêu cầu không gia hạn. Hợp đồng sẽ tự gia hạn khi đến hạn nếu bạn không gửi lại yêu cầu.");
+            refetch();
+            window.dispatchEvent(new Event("tenant-notifications-refresh"));
+        } catch (err) {
+            setActionError(err.message);
+            setWithdrawing(null);
         } finally {
             setSubmitting(false);
         }
@@ -56,13 +149,19 @@ const Overview = () => {
     }
 
     const contracts = data?.contracts ?? (data?.contract ? [data.contract] : []);
+    const policy = data?.nonRenewalPolicy ?? {
+        noticeDaysMin: 30,
+        noticeDaysMax: 60,
+        autoAckDays: 7,
+        renewalPeriodMonths: 3,
+    };
 
     if (contracts.length === 0) {
         return (
             <EmptyState
                 icon={<ContractIcon className="h-6 w-6" />}
                 title="Bạn chưa có hợp đồng thuê phòng nào."
-                description="Vào mục Trang chủ để xem các phòng đang trống và liên hệ chủ trọ để được tạo hợp đồng."
+                description="Vào mục Về trang chủ website để xem các phòng đang trống và liên hệ chủ trọ để được tạo hợp đồng."
                 action={
                     <Link
                         to="/"
@@ -86,6 +185,11 @@ const Overview = () => {
             {actionError && (
                 <p className="rounded-2xl bg-rose-200/70 px-4 py-3 text-sm text-rose-950 dark:bg-rose-500/20 dark:text-rose-200">
                     {actionError}
+                </p>
+            )}
+            {actionNotice && (
+                <p className="rounded-2xl bg-amber-100/80 px-4 py-3 text-sm text-amber-950 dark:bg-amber-500/20 dark:text-amber-200">
+                    {actionNotice}
                 </p>
             )}
 
@@ -125,7 +229,7 @@ const Overview = () => {
                 </div>
 
                 <Link
-                    to="/tenant/invoices"
+                    to={totalUnpaidInvoices > 0 ? "/tenant/invoices?status=issued" : "/tenant/invoices"}
                     className="group rounded-3xl border border-black/10 bg-white p-5 shadow-xs transition-all hover:border-brand/35 hover:shadow-md dark:border-white/10 dark:bg-slate-900 dark:hover:border-emerald-400/35"
                 >
                     <div className="flex items-center justify-between gap-2">
@@ -146,7 +250,7 @@ const Overview = () => {
                         {unpaidLoading ? "—" : `${totalUnpaidInvoices} hóa đơn`}
                     </p>
                     <p className="mt-1 text-xs font-medium text-brand group-hover:underline dark:text-emerald-400">
-                        {totalUnpaidInvoices > 0 ? "Xem chi tiết hóa đơn →" : "Đã thanh toán đầy đủ →"}
+                        {totalUnpaidInvoices > 0 ? "Xem hóa đơn chưa thanh toán →" : "Đã thanh toán đầy đủ →"}
                     </p>
                 </Link>
             </div>
@@ -155,16 +259,48 @@ const Overview = () => {
                 {contracts.map((contract, index) => {
                     const room = contract.roomId;
                     const roomIdStr = String(room?._id ?? room ?? "");
-                    const unpaidFromList = (unpaidData?.invoices ?? []).filter(
+                    const unpaidListForContract = (unpaidData?.invoices ?? []).filter(
                         (inv) =>
                             String(inv.contractId) === String(contract._id) ||
                             (roomIdStr && String(inv.roomId?._id ?? inv.roomId ?? "") === roomIdStr)
-                    ).length;
-                    const unpaidCount = Math.max(Number(contract.unpaidInvoicesCount || 0), unpaidFromList);
-                    const cancelBlocked = unpaidLoading || unpaidCount > 0;
+                    );
+                    const unpaidCount = Math.max(
+                        Number(contract.unpaidInvoicesCount || 0),
+                        unpaidListForContract.length
+                    );
+                    const unpaidTotal = Math.max(
+                        Number(contract.unpaidInvoicesTotal || 0),
+                        unpaidListForContract.reduce((sum, inv) => sum + Number(inv.total || 0), 0)
+                    );
+
+                    const depositAmount = Number(contract.deposit || 0);
+                    const netDeposit = depositAmount - unpaidTotal;
+
+                    const nonRenewalReq = contract.nonRenewalRequest || null;
+                    const reqStatus = nonRenewalReq?.status || null;
+                    const reqMeta = reqStatus ? NON_RENEWAL_STATUS_META[reqStatus] : null;
+                    const hasActiveRequest = reqStatus === "pending" || reqStatus === "acknowledged";
+
+                    const remainingDays = getRemainingDays(contract.endDate);
+                    const windowStart = contract.endDate ? addDays(contract.endDate, -policy.noticeDaysMax) : null;
+                    const windowEnd = contract.endDate ? addDays(contract.endDate, -policy.noticeDaysMin) : null;
+                    const autoAckDate = contract.endDate ? addDays(contract.endDate, -policy.autoAckDays) : null;
+
+                    const withinNoticeWindow =
+                        remainingDays !== null &&
+                        remainingDays >= policy.noticeDaysMin &&
+                        remainingDays <= policy.noticeDaysMax;
+
+                    const canWithdraw =
+                        hasActiveRequest &&
+                        contract.status === "active" &&
+                        remainingDays !== null &&
+                        remainingDays >= 0;
+
+                    const activeStep = getActiveProgressStep(contract.status, reqStatus);
 
                     return (
-                        <div key={contract._id} className="space-y-3">
+                        <div key={contract._id} className="space-y-4">
                             {contracts.length > 1 && (
                                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                                     <h2 className="text-base font-bold tracking-tight">
@@ -174,7 +310,7 @@ const Overview = () => {
                                 </div>
                             )}
 
-                            <div className="grid gap-6 md:grid-cols-2">
+                            <div className="grid gap-6 md:grid-cols-2 md:items-start">
                                 <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
                                     <div className="mb-4 flex items-center gap-3">
                                         <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -201,6 +337,43 @@ const Overview = () => {
                                     ) : (
                                         <p className="text-sm opacity-70">Không tìm thấy thông tin phòng.</p>
                                     )}
+
+                                    <div className="mt-5 rounded-2xl border border-black/10 bg-cream/70 p-4 dark:border-white/10 dark:bg-slate-800/60">
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/70 dark:text-slate-300">
+                                            Ước tính hoàn cọc khi trả phòng
+                                        </p>
+                                        <div className="mt-2.5 space-y-1.5 text-xs">
+                                            <div className="flex justify-between gap-2">
+                                                <span className="text-ink/70 dark:text-slate-400">Tiền cọc hợp đồng</span>
+                                                <span className="font-semibold tabular-nums">{formatMoney(depositAmount)}</span>
+                                            </div>
+                                            <div className="flex justify-between gap-2">
+                                                <span className="text-ink/70 dark:text-slate-400">
+                                                    Hóa đơn chưa thanh toán ({unpaidCount})
+                                                </span>
+                                                <span className="font-semibold text-amber-800 tabular-nums dark:text-amber-300">
+                                                    - {formatMoney(unpaidTotal)}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between gap-2 border-t border-black/10 pt-2 text-sm font-bold dark:border-white/10">
+                                                {netDeposit >= 0 ? (
+                                                    <>
+                                                        <span className="text-brand dark:text-emerald-300">Dự kiến hoàn cọc</span>
+                                                        <span className="text-brand tabular-nums dark:text-emerald-300">
+                                                            {formatMoney(netDeposit)}
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span className="text-rose-700 dark:text-rose-300">Số tiền còn phải đóng</span>
+                                                        <span className="text-rose-700 tabular-nums dark:text-rose-300">
+                                                            {formatMoney(Math.abs(netDeposit))}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
                                 </section>
 
                                 <section className="flex flex-col justify-between rounded-3xl border border-black/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900">
@@ -214,53 +387,168 @@ const Overview = () => {
                                             </div>
                                             {contracts.length === 1 && <Badge color="green">Đang hiệu lực</Badge>}
                                         </div>
+
                                         <dl>
                                             <Row label="Ngày bắt đầu">{formatDate(contract.startDate)}</Row>
-                                            <Row label="Ngày kết thúc">
-                                                {contract.endDate ? formatDate(contract.endDate) : "Không thời hạn"}
-                                            </Row>
-                                            <Row label="Tiền thuê">{formatMoney(contract.rent)} / tháng</Row>
-                                            <Row label="Tiền cọc">{formatMoney(contract.deposit)}</Row>
-                                        </dl>
-                                    </div>
-
-                                    <div className="mt-5 border-t border-black/10 pt-4 dark:border-white/10">
-                                        {unpaidCount > 0 ? (
-                                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                                <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                                                    Còn {unpaidCount} hóa đơn chưa thanh toán — không thể hủy hợp đồng cho đến khi thanh toán đầy đủ.
-                                                </p>
-                                                <div className="flex items-center gap-2">
-                                                    <Link
-                                                        to="/tenant/invoices"
-                                                        className="inline-flex min-h-9 items-center rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover dark:bg-emerald-500 dark:text-ink"
-                                                    >
-                                                        Xem hóa đơn
-                                                    </Link>
-                                                    <Button
-                                                        variant="danger"
-                                                        disabled
-                                                        title="Vui lòng thanh toán đầy đủ hóa đơn trước khi hủy hợp đồng"
-                                                    >
-                                                        Hủy hợp đồng
-                                                    </Button>
+                                            <div className="border-b border-black/10 py-3 dark:border-white/10">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <dt className="text-sm opacity-70">Ngày kết thúc</dt>
+                                                    <dd className="flex flex-wrap items-center justify-end gap-2 text-right text-sm font-semibold tabular-nums">
+                                                        <span>
+                                                            {contract.endDate ? formatDate(contract.endDate) : "Không thời hạn"}
+                                                        </span>
+                                                        {remainingDays !== null && (
+                                                            <Badge color={remainingDays <= policy.noticeDaysMax ? "yellow" : "blue"}>
+                                                                {remainingDays >= 0 ? `Còn ${remainingDays} ngày` : "Đã quá hạn"}
+                                                            </Badge>
+                                                        )}
+                                                    </dd>
                                                 </div>
+                                                {!hasActiveRequest && contract.endDate && (
+                                                    <p className="mt-1 text-right text-[11px] text-ink/60 dark:text-slate-400">
+                                                        Hợp đồng sẽ tự gia hạn thêm {policy.renewalPeriodMonths} tháng nếu bạn không gửi yêu cầu
+                                                    </p>
+                                                )}
                                             </div>
-                                        ) : (
-                                            <div className="flex justify-end">
-                                                <Button
-                                                    variant="danger"
-                                                    disabled={cancelBlocked}
-                                                    onClick={() => {
-                                                        if (cancelBlocked) return;
-                                                        setActionError("");
-                                                        setCancelling(contract);
-                                                    }}
+                                            <Row label="Tiền thuê">{formatMoney(contract.rent)} / tháng</Row>
+                                            <Row label="Tiền cọc">{formatMoney(depositAmount)}</Row>
+                                            {Number(contract.renewalCount || 0) > 0 && (
+                                                <Row label="Số lần tự gia hạn">{contract.renewalCount} lần</Row>
+                                            )}
+                                        </dl>
+
+                                        {unpaidCount > 0 && (
+                                            <div className="mt-4 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200">
+                                                <p>
+                                                    Bạn còn <strong>{unpaidCount} hóa đơn chưa thanh toán</strong> (tổng{" "}
+                                                    <strong>{formatMoney(unpaidTotal)}</strong>). Bạn vẫn có thể gửi yêu cầu
+                                                    nhưng cần thanh toán trước ngày hết hạn.
+                                                </p>
+                                                <Link
+                                                    to="/tenant/invoices?status=issued"
+                                                    className="mt-1.5 inline-flex font-semibold text-brand underline underline-offset-2 hover:opacity-80 dark:text-emerald-300"
                                                 >
-                                                    {unpaidLoading ? "Đang kiểm tra hóa đơn..." : "Hủy hợp đồng"}
-                                                </Button>
+                                                    Xem hóa đơn chưa thanh toán →
+                                                </Link>
                                             </div>
                                         )}
+
+                                        <div className="mt-4 rounded-2xl border border-black/10 bg-cream/60 p-4 dark:border-white/10 dark:bg-slate-800/60">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-xs font-semibold uppercase tracking-wide text-ink/70 dark:text-slate-300">
+                                                    Yêu cầu không gia hạn
+                                                </span>
+                                                {reqMeta ? (
+                                                    <Badge color={reqMeta.color}>{reqMeta.label}</Badge>
+                                                ) : (
+                                                    <span className="text-xs text-ink/60 dark:text-slate-400">
+                                                        Chưa gửi yêu cầu
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* Thanh tiến trình 4 bước */}
+                                            <ol className="mt-3 grid grid-cols-4 gap-1.5">
+                                                {PROGRESS_STEPS.map((stepLabel, stepIdx) => {
+                                                    const isCurrent = stepIdx === activeStep;
+                                                    const isCompleted = stepIdx < activeStep;
+                                                    return (
+                                                        <li
+                                                            key={stepLabel}
+                                                            className={`rounded-xl border px-2 py-1.5 text-center text-[11px] leading-tight transition-colors ${
+                                                                isCurrent
+                                                                    ? "border-brand bg-brand font-semibold text-white shadow-xs dark:border-emerald-400 dark:bg-emerald-500 dark:text-ink"
+                                                                    : isCompleted
+                                                                      ? "border-brand/30 bg-brand-soft font-medium text-brand dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                                                      : "border-black/10 bg-white/70 text-ink/55 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-400"
+                                                            }`}
+                                                        >
+                                                            <span className="block text-[10px] opacity-80">Bước {stepIdx + 1}</span>
+                                                            <span>{stepLabel}</span>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ol>
+
+                                            {nonRenewalReq && (
+                                                <div className="mt-3 space-y-1 text-xs text-ink/80 dark:text-slate-300">
+                                                    <p>Ngày gửi: {formatDate(nonRenewalReq.requestedAt || nonRenewalReq.createdAt)}</p>
+                                                    {nonRenewalReq.reason && <p>Lý do: {nonRenewalReq.reason}</p>}
+                                                    {nonRenewalReq.expectedMoveOutDate && (
+                                                        <p>Ngày dự kiến chuyển đi: {formatDate(nonRenewalReq.expectedMoveOutDate)}</p>
+                                                    )}
+                                                    {reqStatus === "pending" && autoAckDate && (
+                                                        <p className="font-medium text-amber-800 dark:text-amber-300">
+                                                            Tự động xác nhận vào {formatDate(autoAckDate)} nếu chủ trọ chưa phản hồi.
+                                                        </p>
+                                                    )}
+                                                    {reqStatus === "acknowledged" && (
+                                                        <p className="font-medium text-brand dark:text-emerald-300">
+                                                            {nonRenewalReq.autoAcknowledged
+                                                                ? `Hệ thống đã tự động xác nhận ngày ${formatDate(nonRenewalReq.acknowledgedAt)}. `
+                                                                : `Chủ trọ đã xác nhận ngày ${formatDate(nonRenewalReq.acknowledgedAt)}. `}
+                                                            Hợp đồng vẫn hiệu lực đến hết ngày {formatDate(contract.endDate)}.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 dark:border-white/10">
+                                                {canWithdraw ? (
+                                                    <>
+                                                        <p className="text-xs text-ink/65 dark:text-slate-400">
+                                                            Bạn có thể rút lại yêu cầu trước ngày hết hạn ({formatDate(contract.endDate)}).
+                                                        </p>
+                                                        <Button
+                                                            variant="secondary"
+                                                            onClick={() => {
+                                                                setActionError("");
+                                                                setWithdrawing({
+                                                                    ...nonRenewalReq,
+                                                                    roomName: room?.name,
+                                                                });
+                                                            }}
+                                                        >
+                                                            Rút lại yêu cầu
+                                                        </Button>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <p className="text-xs text-ink/65 dark:text-slate-400">
+                                                            {windowStart && windowEnd
+                                                                ? withinNoticeWindow
+                                                                    ? `Đang trong thời gian gửi (${formatDate(windowStart)} đến ${formatDate(windowEnd)}).`
+                                                                    : `Bạn có thể gửi từ ${formatDate(windowStart)} đến ${formatDate(windowEnd)}.`
+                                                                : "Hợp đồng không có ngày kết thúc."}
+                                                        </p>
+                                                        <Button
+                                                            disabled={!withinNoticeWindow}
+                                                            title={
+                                                                withinNoticeWindow
+                                                                    ? "Gửi yêu cầu không gia hạn hợp đồng"
+                                                                    : windowStart && windowEnd
+                                                                      ? `Bạn có thể gửi từ ${formatDate(windowStart)} đến ${formatDate(windowEnd)}`
+                                                                      : "Không đủ điều kiện gửi"
+                                                            }
+                                                            onClick={() => {
+                                                                setActionError("");
+                                                                setReasonPreset("");
+                                                                setCustomReason("");
+                                                                setExpectedMoveOutDate("");
+                                                                setNonRenewing({
+                                                                    ...contract,
+                                                                    _unpaidCount: unpaidCount,
+                                                                    _unpaidTotal: unpaidTotal,
+                                                                    _autoAckDate: autoAckDate,
+                                                                });
+                                                            }}
+                                                        >
+                                                            Yêu cầu không gia hạn
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
                                 </section>
                             </div>
@@ -270,23 +558,123 @@ const Overview = () => {
             </div>
 
             <Modal
-                open={!!cancelling}
-                title="Xác nhận hủy hợp đồng"
-                onClose={() => !submitting && setCancelling(null)}
+                open={!!nonRenewing}
+                title="Xác nhận yêu cầu không gia hạn"
+                onClose={() => !submitting && setNonRenewing(null)}
+            >
+                <div className="space-y-4">
+                    <div className="rounded-2xl border border-brand/20 bg-brand-soft/60 p-3.5 text-sm leading-relaxed text-ink dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-slate-200">
+                        <p>
+                            Hợp đồng{" "}
+                            <strong>
+                                {nonRenewing?.roomId?.name ? `Phòng ${nonRenewing.roomId.name}` : "của bạn"}
+                            </strong>{" "}
+                            sẽ <strong>kết thúc vào hết ngày {formatDate(nonRenewing?.endDate)}</strong> và phòng sẽ
+                            được trả sau ngày hết hạn.
+                        </p>
+                        {nonRenewing?._autoAckDate && (
+                            <p className="mt-1 text-xs opacity-80">
+                                Chủ trọ sẽ nhận thông báo xác nhận (tự động xác nhận vào{" "}
+                                <strong>{formatDate(nonRenewing._autoAckDate)}</strong> nếu chủ trọ chưa phản hồi).
+                            </p>
+                        )}
+                    </div>
+
+                    {nonRenewing?._unpaidCount > 0 && (
+                        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+                            Bạn còn <strong>{nonRenewing._unpaidCount} hóa đơn chưa thanh toán</strong> (tổng{" "}
+                            <strong>{formatMoney(nonRenewing._unpaidTotal)}</strong>). Bạn vẫn có thể gửi yêu cầu nhưng
+                            cần thanh toán trước ngày hết hạn.{" "}
+                            <Link
+                                to="/tenant/invoices?status=issued"
+                                onClick={() => setNonRenewing(null)}
+                                className="font-semibold text-brand underline dark:text-emerald-300"
+                            >
+                                Xem hóa đơn →
+                            </Link>
+                        </div>
+                    )}
+
+                    <div>
+                        <label
+                            htmlFor="non-renewal-reason-preset"
+                            className="mb-1.5 block text-xs font-semibold text-ink/80 dark:text-slate-300"
+                        >
+                            Lý do không gia hạn (tùy chọn)
+                        </label>
+                        <select
+                            id="non-renewal-reason-preset"
+                            value={reasonPreset}
+                            onChange={(e) => setReasonPreset(e.target.value)}
+                            className="min-h-10 w-full rounded-2xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-brand dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                        >
+                            <option value="">-- Chọn lý do (không bắt buộc) --</option>
+                            {REASON_PRESETS.map((item) => (
+                                <option key={item} value={item}>
+                                    {item}
+                                </option>
+                            ))}
+                        </select>
+                        {reasonPreset === "Khác" && (
+                            <textarea
+                                rows={2}
+                                maxLength={500}
+                                value={customReason}
+                                onChange={(e) => setCustomReason(e.target.value)}
+                                placeholder="Nhập lý do của bạn..."
+                                className="mt-2 w-full rounded-2xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-brand dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                            />
+                        )}
+                    </div>
+
+                    <div>
+                        <label
+                            htmlFor="expected-move-out-date"
+                            className="mb-1.5 block text-xs font-semibold text-ink/80 dark:text-slate-300"
+                        >
+                            Ngày dự kiến chuyển đi (tùy chọn)
+                        </label>
+                        <input
+                            id="expected-move-out-date"
+                            type="date"
+                            max={toDateInputValue(nonRenewing?.endDate)}
+                            value={expectedMoveOutDate}
+                            onChange={(e) => setExpectedMoveOutDate(e.target.value)}
+                            className="min-h-10 w-full rounded-2xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-brand dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                        />
+                    </div>
+
+                    <div className="flex justify-end gap-2">
+                        <Button
+                            variant="secondary"
+                            disabled={submitting}
+                            onClick={() => setNonRenewing(null)}
+                        >
+                            Đóng
+                        </Button>
+                        <Button disabled={submitting} onClick={handleCreateNonRenewal}>
+                            {submitting ? "Đang gửi..." : "Xác nhận gửi yêu cầu"}
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            <Modal
+                open={!!withdrawing}
+                title="Rút lại yêu cầu không gia hạn"
+                onClose={() => !submitting && setWithdrawing(null)}
             >
                 <p className="mb-5 text-sm leading-relaxed">
-                    Bạn có chắc muốn hủy hợp đồng{" "}
-                    <strong>
-                        {cancelling?.roomId?.name ? `Phòng ${cancelling.roomId.name}` : "thuê phòng này"}
-                    </strong>
-                    ? Sau khi hủy, phòng sẽ chuyển về trạng thái trống, các yêu cầu sửa chữa thuộc hợp đồng này sẽ bị xóa và thao tác không thể hoàn tác.
+                    Bạn có chắc muốn rút lại yêu cầu không gia hạn{" "}
+                    <strong>{withdrawing?.roomName ? `Phòng ${withdrawing.roomName}` : "này"}</strong>? Sau khi rút
+                    lại, hợp đồng sẽ tiếp tục tự gia hạn khi đến hạn nếu bạn không gửi lại yêu cầu mới.
                 </p>
                 <div className="flex justify-end gap-2">
-                    <Button variant="secondary" disabled={submitting} onClick={() => setCancelling(null)}>
+                    <Button variant="secondary" disabled={submitting} onClick={() => setWithdrawing(null)}>
                         Đóng
                     </Button>
-                    <Button variant="danger" disabled={submitting} onClick={handleCancelContract}>
-                        {submitting ? "Đang hủy..." : "Xác nhận hủy"}
+                    <Button disabled={submitting} onClick={handleWithdrawNonRenewal}>
+                        {submitting ? "Đang xử lý..." : "Xác nhận rút lại"}
                     </Button>
                 </div>
             </Modal>

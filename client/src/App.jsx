@@ -17,6 +17,8 @@ import OwnerRepairs from "./pages/owner/Repairs";
 import TenantOverview from "./pages/tenant/Overview";
 import TenantInvoices from "./pages/tenant/Invoices";
 import TenantInvoiceDetail from "./pages/tenant/InvoiceDetail";
+import TenantActivityHistory from "./pages/tenant/ActivityHistory";
+import TenantNotifications from "./pages/tenant/Notifications";
 import RoomDetail from "./pages/RoomDetail";
 import OwnerBuildings from "./pages/owner/Buildings";
 import OwnerRooms from "./pages/owner/Rooms";
@@ -62,6 +64,8 @@ const App = () => (
           <Route path="invoices" element={<TenantInvoices />} />
           <Route path="invoices/:id" element={<TenantInvoiceDetail />} />
           <Route path="repairs" element={<TenantRepairs />} />
+          <Route path="activity" element={<TenantActivityHistory />} />
+          <Route path="notifications" element={<TenantNotifications />} />
         </Route>
       </Route>
 

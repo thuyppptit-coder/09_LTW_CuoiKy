@@ -3,6 +3,7 @@ import RepairRequest from "../models/RepairRequest.js";
 import AppError from "../utils/AppError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { uploadRepairImages } from "../middleware/upload.js";
+import { changeRepairStatus } from "../services/repairService.js";
 
 // Chỉ cho đi tới trạng thái kế tiếp: Mới -> Đang xử lý -> Xong
 const NEXT_STATUS = { new: "in_progress", in_progress: "done" };
@@ -101,15 +102,9 @@ export const getAllRepairs = asyncHandler(async (req, res) => {
 
 // PATCH /api/repairs/:id/status  (owner)
 export const updateRepairStatus = asyncHandler(async (req, res) => {
-    const repair = await RepairRequest.findById(req.params.id);
-    if (!repair) throw new AppError("Không tìm thấy yêu cầu sửa chữa", 404);
-
-    if (NEXT_STATUS[repair.status] !== req.body.status) {
-        throw new AppError("Chỉ được chuyển theo thứ tự Mới → Đang xử lý → Xong", 400);
-    }
-
-    repair.status = req.body.status;
-    await repair.save();
+    const repair = await changeRepairStatus(req.params.id, req.body.status, {
+        reason: req.body.reason || "",
+    });
     res.json({ repair });
 });
 

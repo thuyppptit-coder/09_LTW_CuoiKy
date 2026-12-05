@@ -16,9 +16,22 @@ import roomRoutes from "./routes/roomRoutes.js";
 import contractRoutes from "./routes/contractRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
 import userRoutes from "./routes/user.routes.js";
-import { expirePastContracts } from "./controllers/contractController.js";
+import nonRenewalRoutes from "./routes/nonRenewalRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import { validateNonRenewalConfig } from "./controllers/nonRenewalController.js";
+import {
+    runNonRenewalDailyJob,
+    startNonRenewalCronJob,
+} from "./jobs/nonRenewalJob.js";
 
 dotenv.config();
+
+try {
+    validateNonRenewalConfig();
+} catch (error) {
+    console.error("[ConfigError]", error.message);
+    process.exit(1);
+}
 
 const app = express();
 
@@ -41,6 +54,8 @@ app.use("/api/rooms", roomRoutes);
 app.use("/api/contracts", contractRoutes);
 app.use("/api/contacts", contactRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/non-renewal-requests", nonRenewalRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
@@ -52,11 +67,12 @@ connectDB().then(async () => {
     );
     await ensureDefaultImages();
     try {
-        await expirePastContracts();
+        await runNonRenewalDailyJob();
     } catch (error) {
-        console.error("Không thể cập nhật hợp đồng hết hạn:", error);
+        console.error("Không thể chạy tác vụ hợp đồng không gia hạn:", error);
         process.exit(1);
     }
+    startNonRenewalCronJob();
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
