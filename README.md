@@ -65,8 +65,8 @@ Thiết kế CSDL, quy tắc nghiệp vụ và danh sách API: [docs/schema.md](
 Yêu cầu: Node.js ≥ 20.19, MongoDB (cục bộ hoặc Atlas).
 
 ```bash
-git clone https://github.com/thuyppptit-coder/114_LTW_CuoiKy.git
-cd 114_LTW_CuoiKy
+git clone https://github.com/thuyppptit-coder/09_LTW_CuoiKy.git
+cd 09_LTW_CuoiKy
 
 # Server
 cd server
